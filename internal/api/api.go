@@ -1,4 +1,4 @@
-// Package api expose les routes /api/site et /api/pages/{id} du panel.
+// Package api expose les routes /api/site, /api/pages/{id} et /api/uploads du panel.
 package api
 
 import (
@@ -43,6 +43,7 @@ func New(resolve SiteResolver) http.Handler {
 	mux.HandleFunc("GET /api/site", h.withSite(h.getSite))
 	mux.HandleFunc("GET /api/pages/{id}", h.withSite(h.getPage))
 	mux.HandleFunc("PUT /api/pages/{id}", h.withSite(h.putPage))
+	mux.HandleFunc("POST /api/uploads", h.withSite(h.postUpload))
 	return mux
 }
 
