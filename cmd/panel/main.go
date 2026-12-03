@@ -43,7 +43,8 @@ func main() {
 		log.Fatalf("comptes : %v", err)
 	}
 	defer accts.Close()
-	svc, err := auth.NewService(smtpFromEnv(), nil)
+	mailer := smtpFromEnv()
+	svc, err := auth.NewService(mailer, nil)
 	if err != nil {
 		log.Fatalf("authentification : %v", err)
 	}
@@ -65,7 +66,11 @@ func main() {
 		st, err := store.NewLocal(site.Dir)
 		return st, err == nil
 	}
-	mux.Handle("/api/", login.Protect(api.New(resolve)))
+	var apiOpts []api.Option
+	if pub := publishingFromEnv(reg, mailer); pub.enabled() {
+		apiOpts = append(apiOpts, pub.option())
+	}
+	mux.Handle("/api/", login.Protect(api.New(resolve, apiOpts...)))
 	front, err := ui.Handler()
 	if err != nil {
 		log.Fatalf("interface : %v", err)

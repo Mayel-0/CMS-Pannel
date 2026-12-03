@@ -35,7 +35,7 @@ export function App() {
           <span>{session.email}</span>
           <button type="button" className="link" onClick={leave}>Se déconnecter</button>
         </header>
-        <Editor />
+        <Editor csrf={session.csrf} />
       </>
     )
   }

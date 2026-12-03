@@ -69,3 +69,29 @@ export type PageData = { id: string; label: string; url?: string; schema: import
 
 export const getSite = () => get<Site>('/api/site')
 export const getPage = (id: string) => get<PageData>(`/api/pages/${encodeURIComponent(id)}`)
+
+async function send<T>(method: string, path: string, body: BodyInit, csrf: string, json: boolean): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-Token': csrf },
+      body,
+    })
+  } catch {
+    throw new ApiError('Connexion impossible. Vérifiez votre accès internet.', 0)
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(data.message ?? GENERIC, res.status)
+  return data as T
+}
+
+export const savePage = (id: string, content: unknown, csrf: string) =>
+  send<{ message: string }>('PUT', `/api/pages/${encodeURIComponent(id)}`, JSON.stringify(content), csrf, true)
+
+export function uploadImage(file: File, csrf: string) {
+  const form = new FormData()
+  form.append('file', file)
+  return send<{ path: string }>('POST', '/api/uploads', form, csrf, false)
+}

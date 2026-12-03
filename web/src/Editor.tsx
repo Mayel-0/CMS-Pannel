@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { getPage, getSite, type PageData, type Site } from './api'
+import { useContext, useEffect, useState } from 'react'
+import { getPage, getSite, savePage, type PageData, type Site } from './api'
+import { CsrfContext } from './csrf'
 import { FormField } from './FormField'
 import { kindOf } from './schema'
 
@@ -7,7 +8,7 @@ type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { st
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Une erreur est survenue.')
 
-export function Editor() {
+export function Editor({ csrf }: { csrf: string }) {
   const [site, setSite] = useState<Load<Site>>({ state: 'loading' })
   const [current, setCurrent] = useState<string | null>(null)
 
@@ -24,6 +25,7 @@ export function Editor() {
   if (site.state === 'error') return <p role="alert" className="error">{site.message}</p>
 
   return (
+    <CsrfContext.Provider value={csrf}>
     <div className="editor">
       <nav aria-label="Pages du site">
         <ul>
@@ -38,12 +40,19 @@ export function Editor() {
       </nav>
       <section>{current ? <PageForm key={current} id={current} /> : <p>Aucune page à modifier.</p>}</section>
     </div>
+    </CsrfContext.Provider>
   )
 }
 
+const TRANSMITTED = " L'erreur a été transmise à Maël par email, il s'en occupe au plus vite."
+
 function PageForm({ id }: { id: string }) {
+  const csrf = useContext(CsrfContext)
   const [page, setPage] = useState<Load<PageData>>({ state: 'loading' })
   const [content, setContent] = useState<unknown>(null)
+  const [reloads, setReloads] = useState(0)
+  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     getPage(id)
@@ -52,21 +61,46 @@ function PageForm({ id }: { id: string }) {
         setContent(data.content)
       })
       .catch((e) => setPage({ state: 'error', message: messageOf(e) }))
-  }, [id])
+  }, [id, reloads])
 
   if (page.state === 'loading') return <p>Chargement…</p>
   if (page.state === 'error') return <p role="alert" className="error">{page.message}</p>
+
+  async function save() {
+    setSaving(true)
+    setStatus(null)
+    try {
+      const res = await savePage(id, content, csrf)
+      setStatus({ kind: 'ok', text: res.message })
+    } catch (e) {
+      setStatus({ kind: 'error', text: messageOf(e) + TRANSMITTED })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Annuler : abandonne les modifications non enregistrées, aucune écriture.
+  function cancel() {
+    setStatus(null)
+    setPage({ state: 'loading' })
+    setReloads((n) => n + 1)
+  }
 
   const { label, url, schema } = page.data
   const values = (content ?? {}) as Record<string, unknown>
   const fields = kindOf(schema) === 'object' ? Object.entries(schema.properties ?? {}) : []
   return (
-    <form onSubmit={(e) => e.preventDefault()}>
+    <form onSubmit={(e) => { e.preventDefault(); void save() }}>
       <h2>{label}</h2>
       {url && <a className="button" href={url} target="_blank" rel="noreferrer">Voir la page</a>}
       {fields.map(([key, sub]) => (
         <FormField key={key} name={key} schema={sub} value={values[key]} onChange={(v) => setContent({ ...values, [key]: v })} />
       ))}
+      <div className="actions">
+        <button type="submit" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <button type="button" onClick={cancel} disabled={saving}>Annuler</button>
+      </div>
+      {status && <p role={status.kind === 'error' ? 'alert' : 'status'} className={status.kind === 'error' ? 'error' : 'hint'}>{status.text}</p>}
     </form>
   )
 }

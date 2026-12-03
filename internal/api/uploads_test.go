@@ -150,3 +150,30 @@ func assertNoUpload(t *testing.T, root string) {
 		t.Fatalf("fichier écrit malgré le refus : %v", entries)
 	}
 }
+
+func getUpload(h http.Handler, name string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/uploads/"+name, nil))
+	return rec
+}
+
+func TestGetUploadServesImageWithSafeHeaders(t *testing.T) {
+	h, _ := setup(t)
+	m := uploadPath.FindStringSubmatch(upload(h, "a.jpg", jpegBytes(t)).Body.String())
+	rec := getUpload(h, strings.TrimPrefix(m[1], "uploads/"))
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("code %d, type %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatal("nosniff manquant")
+	}
+}
+
+func TestGetUploadRefusesForeignNamesAndMissingFiles(t *testing.T) {
+	h, _ := setup(t)
+	for _, name := range []string{"..%2F..%2Fsites.yaml", "evil.php", "0123456789abcdef0123456789abcdef.jpg"} {
+		if rec := getUpload(h, name); rec.Code != 404 {
+			t.Errorf("%s : code %d, attendu 404", name, rec.Code)
+		}
+	}
+}

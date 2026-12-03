@@ -3,3 +3,7 @@ sites:
   - id: krusty-pizza
     dir: /var/www/krusty-pizza   # contient content/ et uploads/
     domain: krusty-pizza.example
+    # Publication Git (optionnel) : clone de travail DISTINCT du dossier servi.
+    # repo: /var/lib/cms/krusty-pizza.git-work
+    # remote: https://github.com/Mayel-0/krusty-pizza.git   # jeton : CMS_GIT_TOKEN
+    # Alertes erreur : CMS_ALERT_TO (email de Maël) + CMS_SMTP_*

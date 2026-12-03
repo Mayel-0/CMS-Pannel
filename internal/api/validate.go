@@ -78,3 +78,6 @@ func frenchMessage(ve *jsonschema.ValidationError) string {
 		return fmt.Sprintf("Le champ %s n'est pas valide.", field)
 	}
 }
+
+// ValidateDocument valide doc contre schema et renvoie les problèmes (en français) ; exporté pour les garde-fous de publication.
+func ValidateDocument(schema, doc []byte) ([]string, error) { return validate(schema, doc) }

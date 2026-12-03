@@ -10,6 +10,8 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"regexp"
+	"strings"
 
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
@@ -21,6 +23,9 @@ const (
 	jpegQuality    = 85
 	uploadsDir     = "uploads/"
 )
+
+// uploadName : seuls les noms générés par le serveur sont servis.
+var uploadName = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png)$`)
 
 var errTooBig = errors.New("fichier trop volumineux")
 
@@ -116,4 +121,26 @@ func randomName(ext string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b) + ext, nil
+}
+
+// getUpload renvoie une image du site du compte connecté (aperçu dans le formulaire).
+func (h *handler) getUpload(w http.ResponseWriter, r *http.Request, st store.ContentStore) {
+	name := r.PathValue("name")
+	if !uploadName.MatchString(name) {
+		writeError(w, http.StatusNotFound, "Image introuvable.")
+		return
+	}
+	data, err := st.Read(uploadsDir + name)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "Image introuvable.")
+		return
+	}
+	ctype := "image/png"
+	if strings.HasSuffix(name, ".jpg") {
+		ctype = "image/jpeg"
+	}
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Write(data)
 }

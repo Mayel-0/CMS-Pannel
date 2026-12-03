@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Mayel-0/CMS-Pannel/internal/publish"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
 
@@ -163,5 +165,97 @@ func TestBrokenSiteFilesGive500WithoutTechnicalDetail(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// --- Publication et alerte (MAEL-352) ---
+
+type fakeEnv struct {
+	pages  []publish.Page
+	err    error
+	alerts []string
+}
+
+func (f *fakeEnv) option() Option {
+	return WithPublishing(
+		func(_ *http.Request, pages []publish.Page) (publish.Result, error) {
+			f.pages = pages
+			return publish.Result{Branch: "client/x", Merged: f.err == nil}, f.err
+		},
+		func(_ *http.Request, pageID, cause string) { f.alerts = append(f.alerts, pageID+"|"+cause) },
+	)
+}
+
+func setupPublishing(t *testing.T, f *fakeEnv) (http.Handler, string) {
+	t.Helper()
+	h, root := setup(t)
+	_ = h
+	st, _ := store.NewLocal(root)
+	return New(func(*http.Request) (store.ContentStore, bool) { return st, true }, f.option()), root
+}
+
+func TestPutPublishesPageAndReferencedUpload(t *testing.T) {
+	f := &fakeEnv{}
+	h, root := setupPublishing(t, f)
+	name := strings.Repeat("a", 32) + ".jpg"
+	if err := os.MkdirAll(filepath.Join(root, "uploads"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "uploads", name), []byte("img"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := do(h, "PUT", "/api/pages/accueil", `{"titre":"Nouveau","photo":"uploads/`+name+`"}`)
+	if rec.Code != 200 {
+		t.Fatalf("code %d, corps %s", rec.Code, rec.Body)
+	}
+	if len(f.pages) != 1 || f.pages[0].ID != "accueil" || len(f.pages[0].Files) != 2 {
+		t.Fatalf("pages publiées inattendues : %+v", f.pages)
+	}
+	if f.pages[0].Files[0].Path != "content/accueil.json" || f.pages[0].Files[1].Path != "uploads/"+name {
+		t.Fatalf("chemins : %+v", f.pages[0].Files)
+	}
+	got, _ := os.ReadFile(filepath.Join(root, "content/accueil.json"))
+	if !strings.Contains(string(got), "Nouveau") {
+		t.Fatalf("copie servie non mise à jour : %s", got)
+	}
+	if len(f.alerts) != 0 {
+		t.Fatalf("alerte inattendue : %v", f.alerts)
+	}
+}
+
+func TestPutGuardrailRefusalAlertsAndKeepsServedCopy(t *testing.T) {
+	f := &fakeEnv{err: &publish.GuardrailError{Branch: "client/x", Reasons: []string{"content/a.json : JSON invalide"}}}
+	h, root := setupPublishing(t, f)
+	rec := do(h, "PUT", "/api/pages/accueil", `{"titre":"Nouveau"}`)
+	if rec.Code != 422 || !strings.Contains(rec.Body.String(), "transmise à Maël") {
+		t.Fatalf("code %d, corps %s", rec.Code, rec.Body)
+	}
+	if len(f.alerts) != 1 || !strings.Contains(f.alerts[0], "JSON invalide") {
+		t.Fatalf("alertes : %v", f.alerts)
+	}
+	got, _ := os.ReadFile(filepath.Join(root, "content/accueil.json"))
+	if string(got) != `{"titre":"Bonjour"}` {
+		t.Fatalf("copie servie modifiée : %s", got)
+	}
+}
+
+func TestPutServerErrorAlertsWithoutTechnicalDetail(t *testing.T) {
+	f := &fakeEnv{err: errors.New("git push: token ghp_SECRET refused")}
+	h, _ := setupPublishing(t, f)
+	rec := do(h, "PUT", "/api/pages/accueil", `{"titre":"Nouveau"}`)
+	if rec.Code != 500 || strings.Contains(rec.Body.String(), "ghp_") || !strings.Contains(rec.Body.String(), "transmise à Maël") {
+		t.Fatalf("code %d, corps %s", rec.Code, rec.Body)
+	}
+	if len(f.alerts) != 1 {
+		t.Fatalf("alertes : %v", f.alerts)
+	}
+}
+
+func TestPutNothingToPublishIs200WithoutAlert(t *testing.T) {
+	f := &fakeEnv{err: publish.ErrNothingToPublish}
+	h, _ := setupPublishing(t, f)
+	rec := do(h, "PUT", "/api/pages/accueil", `{"titre":"Bonjour"}`)
+	if rec.Code != 200 || len(f.alerts) != 0 {
+		t.Fatalf("code %d, alertes %v", rec.Code, f.alerts)
 	}
 }

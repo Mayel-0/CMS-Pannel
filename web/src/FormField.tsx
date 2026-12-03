@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { ImageField } from './ImageField'
 import { kindOf, type Schema } from './schema'
 
 type Props = { name: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }
@@ -8,6 +9,7 @@ const LONG_TEXT = 200
 export function FormField({ name, schema, value, onChange }: Props) {
   const kind = kindOf(schema)
   const label = schema.title ?? name
+  if (schema['x-widget'] === 'image') return <ImageField label={label} schema={schema} value={value} onChange={onChange} />
   if (kind === 'object') return <ObjectBlock label={label} schema={schema} value={value} onChange={onChange} />
   if (kind === 'array') return <ListField label={label} schema={schema} value={value} onChange={onChange} />
   return <Leaf label={label} kind={kind} schema={schema} value={value} onChange={onChange} />

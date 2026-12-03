@@ -96,7 +96,7 @@ describe('Editor', () => {
       },
     }
     vi.stubGlobal('fetch', vi.fn((u: string) => Promise.resolve(new Response(JSON.stringify(pages[u]), { status: pages[u] ? 200 : 404 }))))
-    render(<Editor />)
+    render(<Editor csrf="tok" />)
     expect(await screen.findByLabelText('Titre d’accueil')).toHaveValue('Bonjour')
     expect(screen.getAllByRole('button', { name: /Accueil/ })).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Voir la page' })).toHaveAttribute('href', '/')

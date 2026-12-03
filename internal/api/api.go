@@ -5,10 +5,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 
+	"github.com/Mayel-0/CMS-Pannel/internal/publish"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
 
@@ -34,16 +37,39 @@ type siteManifest struct {
 	Pages         []page `json:"pages"`
 }
 
-type handler struct{ resolve SiteResolver }
+// PublishFunc publie les pages sur le dépôt du site du compte connecté (branche, garde-fous, fusion).
+type PublishFunc func(r *http.Request, pages []publish.Page) (publish.Result, error)
+
+// AlertFunc prévient Maël d'un refus ou d'une erreur. Elle ne doit jamais bloquer ni échouer la requête.
+type AlertFunc func(r *http.Request, pageID, cause string)
+
+type handler struct {
+	resolve SiteResolver
+	publish PublishFunc
+	alert   AlertFunc
+}
+
+// Option complète le handler (publication Git, alerte email).
+type Option func(*handler)
+
+// WithPublishing active la publication Git et l'alerte email. Sans elle, la page est
+// seulement écrite dans le dossier du site (développement local).
+func WithPublishing(p PublishFunc, a AlertFunc) Option {
+	return func(h *handler) { h.publish, h.alert = p, a }
+}
 
 // New construit le routeur de l'API.
-func New(resolve SiteResolver) http.Handler {
+func New(resolve SiteResolver, opts ...Option) http.Handler {
 	h := &handler{resolve: resolve}
+	for _, o := range opts {
+		o(h)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/site", h.withSite(h.getSite))
 	mux.HandleFunc("GET /api/pages/{id}", h.withSite(h.getPage))
 	mux.HandleFunc("PUT /api/pages/{id}", h.withSite(h.putPage))
 	mux.HandleFunc("POST /api/uploads", h.withSite(h.postUpload))
+	mux.HandleFunc("GET /api/uploads/{name}", h.withSite(h.getUpload))
 	return mux
 }
 
@@ -132,11 +158,72 @@ func (h *handler) putPage(w http.ResponseWriter, r *http.Request, st store.Conte
 		return
 	}
 	pretty.WriteByte('\n')
-	if err := st.Write(contentDir+p.File, pretty.Bytes()); err != nil {
-		serverError(w, "écriture", err)
+	if h.publish == nil {
+		if err := st.Write(contentDir+p.File, pretty.Bytes()); err != nil {
+			serverError(w, "écriture", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"message": "Page enregistrée."})
+		return
+	}
+	h.publishPage(w, r, st, p, pretty.Bytes())
+}
+
+const forwardedMsg = "L'enregistrement a échoué : l'erreur a été transmise à Maël par email, il s'en occupe au plus vite."
+
+// uploadRef repère les images du site citées dans le contenu d'une page.
+var uploadRef = regexp.MustCompile(`uploads/[0-9a-f]{32}\.(?:jpg|png)`)
+
+// publishPage envoie la page (et ses images) sur une branche, puis recopie la page
+// dans le dossier servi seulement si la fusion a eu lieu.
+func (h *handler) publishPage(w http.ResponseWriter, r *http.Request, st store.ContentStore, p page, content []byte) {
+	files := []publish.File{{Path: contentDir + p.File, Data: content}}
+	for _, ref := range uniqueRefs(content) {
+		if data, err := st.Read(ref); err == nil {
+			files = append(files, publish.File{Path: ref, Data: data})
+		}
+	}
+	_, err := h.publish(r, []publish.Page{{ID: p.ID, Files: files}})
+	switch {
+	case err == nil:
+	case errors.Is(err, publish.ErrNothingToPublish):
+		writeJSON(w, http.StatusOK, map[string]string{"message": "Aucune modification à enregistrer."})
+		return
+	default:
+		h.refuse(w, r, p.ID, err)
+		return
+	}
+	if err := st.Write(contentDir+p.File, content); err != nil {
+		h.refuse(w, r, p.ID, fmt.Errorf("copie du site : %w", err))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"message": "Page enregistrée."})
+}
+
+func uniqueRefs(content []byte) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, m := range uploadRef.FindAll(content, -1) {
+		if ref := string(m); !seen[ref] {
+			seen[ref] = true
+			out = append(out, ref)
+		}
+	}
+	return out
+}
+
+// refuse journalise, prévient Maël (détail technique réservé à l'email et aux logs) et répond au client sans détail.
+func (h *handler) refuse(w http.ResponseWriter, r *http.Request, pageID string, err error) {
+	log.Printf("api : publication de %s : %v", pageID, err)
+	if h.alert != nil {
+		h.alert(r, pageID, err.Error())
+	}
+	code := http.StatusInternalServerError
+	var ge *publish.GuardrailError
+	if errors.As(err, &ge) {
+		code = http.StatusUnprocessableEntity
+	}
+	writeError(w, code, forwardedMsg)
 }
 
 // findPage ne sert que les pages listées dans le manifeste : tout le reste est 404.

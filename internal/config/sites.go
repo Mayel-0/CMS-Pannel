@@ -18,6 +18,10 @@ type Site struct {
 	ID     string `yaml:"id"`
 	Dir    string `yaml:"dir"`
 	Domain string `yaml:"domain"`
+	// Repo : clone Git de travail du site (jamais le dossier servi). Vide = pas de publication Git.
+	Repo string `yaml:"repo"`
+	// Remote : dépôt GitHub privé du client (URL ou nom de remote). Vide = pas de push.
+	Remote string `yaml:"remote"`
 }
 
 // Registry est l'ensemble des sites connus, en lecture seule après Load.
@@ -82,6 +86,14 @@ func validate(s Site) error {
 	}
 	if info, err := os.Stat(s.Dir); err != nil || !info.IsDir() {
 		return fmt.Errorf("dir introuvable ou non dossier : %q", s.Dir)
+	}
+	if s.Repo != "" {
+		if !filepath.IsAbs(s.Repo) {
+			return fmt.Errorf("repo doit être un chemin absolu : %q", s.Repo)
+		}
+		if info, err := os.Stat(s.Repo); err != nil || !info.IsDir() {
+			return fmt.Errorf("repo introuvable ou non dossier : %q", s.Repo)
+		}
 	}
 	if s.Domain == "" {
 		return fmt.Errorf("domain manquant pour %q", s.ID)
