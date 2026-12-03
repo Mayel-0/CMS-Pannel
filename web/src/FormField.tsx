@@ -1,0 +1,139 @@
+import { useId, type ReactNode } from 'react'
+import { kindOf, type Schema } from './schema'
+
+type Props = { name: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }
+
+const LONG_TEXT = 200
+
+export function FormField({ name, schema, value, onChange }: Props) {
+  const kind = kindOf(schema)
+  const label = schema.title ?? name
+  if (kind === 'object') return <ObjectBlock label={label} schema={schema} value={value} onChange={onChange} />
+  if (kind === 'array') return <ListField label={label} schema={schema} value={value} onChange={onChange} />
+  return <Leaf label={label} kind={kind} schema={schema} value={value} onChange={onChange} />
+}
+
+function ObjectBlock({ label, schema, value, onChange }: Omit<Props, 'name'> & { label: string }) {
+  const obj = (value ?? {}) as Record<string, unknown>
+  return (
+    <details open>
+      <summary>{label}</summary>
+      {schema.description && <p className="hint">{schema.description}</p>}
+      {Object.entries(schema.properties ?? {}).map(([key, sub]) => (
+        <FormField key={key} name={key} schema={sub} value={obj[key]} onChange={(v) => onChange({ ...obj, [key]: v })} />
+      ))}
+    </details>
+  )
+}
+
+function ListField({ label, schema, value, onChange }: Omit<Props, 'name'> & { label: string }) {
+  const list = Array.isArray(value) ? value : []
+  const item = schema.items ?? { type: 'string' as const }
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      {schema.description && <p className="hint">{schema.description}</p>}
+      {list.map((entry, i) => (
+        <div key={i} className="list-item">
+          <FormField
+            name={`${label} ${i + 1}`}
+            schema={{ ...item, title: item.title ?? `${label} ${i + 1}` }}
+            value={entry}
+            onChange={(v) => onChange(list.map((e, j) => (j === i ? v : e)))}
+          />
+          <button type="button" onClick={() => onChange(list.filter((_, j) => j !== i))}>
+            Supprimer {label} {i + 1}
+          </button>
+        </div>
+      ))}
+      <button type="button" onClick={() => onChange([...list, emptyValue(item)])}>
+        Ajouter à « {label} »
+      </button>
+    </fieldset>
+  )
+}
+
+function emptyValue(s: Schema): unknown {
+  switch (kindOf(s)) {
+    case 'object':
+      return Object.fromEntries(Object.entries(s.properties ?? {}).map(([k, sub]) => [k, emptyValue(sub)]))
+    case 'array':
+      return []
+    case 'boolean':
+      return false
+    case 'number':
+    case 'integer':
+      return null
+    default:
+      return ''
+  }
+}
+
+type LeafProps = { label: string; kind: Schema['type']; schema: Schema; value: unknown; onChange: (v: unknown) => void }
+
+function Leaf({ label, kind, schema, value, onChange }: LeafProps) {
+  const id = useId()
+  const hintId = `${id}-hint`
+  const describedBy = schema.description ? hintId : undefined
+  const wrap = (control: ReactNode, counter?: ReactNode) => (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {control}
+      {schema.description && <p id={hintId} className="hint">{schema.description}</p>}
+      {counter}
+    </div>
+  )
+
+  if (kind === 'boolean') {
+    return (
+      <div className="field">
+        <label className="check">
+          <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} aria-describedby={describedBy} />
+          {label}
+        </label>
+        {schema.description && <p id={hintId} className="hint">{schema.description}</p>}
+      </div>
+    )
+  }
+  if (schema.enum) {
+    return wrap(
+      <select id={id} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} aria-describedby={describedBy}>
+        {!schema.enum.includes(String(value ?? '')) && <option value="">— Choisir —</option>}
+        {schema.enum.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>,
+    )
+  }
+  if (kind === 'number' || kind === 'integer') {
+    return wrap(
+      <input
+        id={id}
+        type="number"
+        inputMode="decimal"
+        step={kind === 'integer' ? 1 : 'any'}
+        min={schema.minimum}
+        max={schema.maximum}
+        value={typeof value === 'number' ? value : ''}
+        onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+        aria-describedby={describedBy}
+      />,
+    )
+  }
+
+  const text = typeof value === 'string' ? value : ''
+  const counter = schema.maxLength ? (
+    <p className="hint" aria-live="polite">{text.length} / {schema.maxLength} caractères</p>
+  ) : undefined
+  const common = { id, value: text, maxLength: schema.maxLength, 'aria-describedby': describedBy }
+  const longText = schema['x-widget'] === 'textarea' || (schema.maxLength ?? 0) > LONG_TEXT
+  if (longText) {
+    return wrap(<textarea {...common} rows={5} onChange={(e) => onChange(e.target.value)} />, counter)
+  }
+  return wrap(<input {...common} type={inputType(schema)} onChange={(e) => onChange(e.target.value)} />, counter)
+}
+
+function inputType(s: Schema): string {
+  if (s['x-widget'] === 'color' || s.format === 'color') return 'color'
+  if (s['x-widget'] === 'link' || s.format === 'uri') return 'url'
+  if (s.format === 'date') return 'date'
+  return 'text'
+}

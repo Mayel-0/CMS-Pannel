@@ -19,3 +19,8 @@ sites.local.yaml
 node_modules/
 dist/
 .DS_Store
+
+# Interface embarquée : seul le build est ignoré
+/internal/ui/static/*
+!/internal/ui/static/.gitkeep
+/bin/

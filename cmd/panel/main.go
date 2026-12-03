@@ -13,6 +13,7 @@ import (
 	"github.com/Mayel-0/CMS-Pannel/internal/auth"
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
+	"github.com/Mayel-0/CMS-Pannel/internal/ui"
 )
 
 func main() {
@@ -50,6 +51,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	login.Routes(mux)
+	auth.NewEnrolHandler(accts).Routes(mux)
 	// Le site est déduit de la session du compte, jamais de la requête.
 	resolve := func(r *http.Request) (store.ContentStore, bool) {
 		sess, ok := auth.SessionFrom(r)
@@ -64,6 +66,11 @@ func main() {
 		return st, err == nil
 	}
 	mux.Handle("/api/", login.Protect(api.New(resolve)))
+	front, err := ui.Handler()
+	if err != nil {
+		log.Fatalf("interface : %v", err)
+	}
+	mux.Handle("/", front)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})

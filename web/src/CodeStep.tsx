@@ -1,0 +1,51 @@
+import { useId, useState, type FormEvent } from 'react'
+import { ApiError, verifyCode, type Session } from './api'
+
+type Props = { pending: string; email: string; onDone: (s: Session) => void; onRestart: () => void }
+
+export function CodeStep({ pending, email, onDone, onRestart }: Props) {
+  const codeId = useId()
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [locked, setLocked] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      onDone(await verifyCode(pending, code))
+    } catch (err) {
+      const apiErr = err instanceof ApiError ? err : null
+      setLocked(apiErr?.status === 429)
+      setError(apiErr?.message ?? 'Une erreur est survenue.')
+      setCode('')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <h1>Code de vérification</h1>
+      <p>Étape 2 sur 2 : un code à 6 chiffres vient d’être envoyé à {email}. Il est valable 10 minutes.</p>
+      <label htmlFor={codeId}>Code à 6 chiffres</label>
+      <input
+        id={codeId}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        pattern="[0-9]{6}"
+        value={code}
+        disabled={locked}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+      />
+      {error && <p role="alert" className="error">{error}</p>}
+      <button type="submit" disabled={busy || locked || code.length !== 6}>
+        {busy ? 'Vérification…' : 'Se connecter'}
+      </button>
+      <button type="button" className="link" onClick={onRestart}>Recommencer la connexion</button>
+    </form>
+  )
+}
