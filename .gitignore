@@ -1,0 +1,21 @@
+/multica-context/
+/.multica/
+/reply.md
+/comment*.md
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+id_*
+*.p12
+secrets/
+sites.local.yaml
+
+# Données locales
+*.db
+*.sqlite
+node_modules/
+dist/
+.DS_Store

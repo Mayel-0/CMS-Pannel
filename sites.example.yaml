@@ -1,0 +1,5 @@
+# Copier en sites.yaml (ignoré par Git si renommé sites.local.yaml).
+sites:
+  - id: krusty-pizza
+    dir: /var/www/krusty-pizza   # contient content/ et uploads/
+    domain: krusty-pizza.example
