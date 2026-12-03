@@ -131,3 +131,9 @@ func (l *Local) ensureInside(full string) error {
 		probe = next
 	}
 }
+
+// CheckPath indique si un chemin relatif est autorisé en écriture (content/** ou uploads/**).
+func CheckPath(p string) error {
+	_, err := cleanRelative(p)
+	return err
+}
