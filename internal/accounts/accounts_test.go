@@ -5,16 +5,18 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
+	"database/sql"
 	"encoding/pem"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
 
 type keyPair struct {
-	pub, priv []byte
-	key       ed25519.PrivateKey
+	pub []byte
+	key ed25519.PrivateKey
 }
 
 func newKeyPair(t *testing.T) keyPair {
@@ -24,11 +26,9 @@ func newKeyPair(t *testing.T) keyPair {
 		t.Fatal(err)
 	}
 	pubDER, _ := x509.MarshalPKIXPublicKey(pub)
-	privDER, _ := x509.MarshalPKCS8PrivateKey(priv)
 	return keyPair{
-		pub:  pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER}),
-		priv: pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privDER}),
-		key:  priv,
+		pub: pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER}),
+		key: priv,
 	}
 }
 
@@ -51,7 +51,7 @@ func enrolled(t *testing.T, s *Store, email, site string) keyPair {
 		t.Fatal(err)
 	}
 	kp := newKeyPair(t)
-	if err := s.ImportKeys(ctx, email, token, kp.pub, kp.priv); err != nil {
+	if err := s.ImportPublicKey(ctx, email, token, kp.pub); err != nil {
 		t.Fatal(err)
 	}
 	return kp
@@ -151,29 +151,48 @@ func TestImportRequiresValidTokenAndWorksOnce(t *testing.T) {
 	token, _ := s.CreateAccount(ctx, "a@example.com", "site-a")
 	kp := newKeyPair(t)
 
-	if err := s.ImportKeys(ctx, "a@example.com", "mauvais-jeton", kp.pub, kp.priv); !errors.Is(err, ErrInvalidCredentials) {
+	if err := s.ImportPublicKey(ctx, "a@example.com", "mauvais-jeton", kp.pub); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("jeton invalide accepté : %v", err)
 	}
-	if err := s.ImportKeys(ctx, "a@example.com", token, kp.pub, kp.priv); err != nil {
+	if err := s.ImportPublicKey(ctx, "a@example.com", token, kp.pub); err != nil {
 		t.Fatal(err)
 	}
 	second := newKeyPair(t)
-	if err := s.ImportKeys(ctx, "a@example.com", token, second.pub, second.priv); !errors.Is(err, ErrInvalidCredentials) {
+	if err := s.ImportPublicKey(ctx, "a@example.com", token, second.pub); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("second import accepté : %v", err)
 	}
 }
 
-func TestImportRejectsMismatchedOrMalformedKeys(t *testing.T) {
+func TestImportRejectsMalformedPublicKey(t *testing.T) {
 	s := openTemp(t)
 	ctx := context.Background()
 	token, _ := s.CreateAccount(ctx, "a@example.com", "site-a")
-	one, two := newKeyPair(t), newKeyPair(t)
 
-	if err := s.ImportKeys(ctx, "a@example.com", token, one.pub, two.priv); err == nil {
-		t.Fatal("paire incohérente acceptée")
-	}
-	if err := s.ImportKeys(ctx, "a@example.com", token, []byte("pas une clé"), one.priv); err == nil {
+	if err := s.ImportPublicKey(ctx, "a@example.com", token, []byte("pas une clé")); err == nil {
 		t.Fatal("clé publique malformée acceptée")
+	}
+}
+
+func TestOpenDropsLegacyPrivateKeyColumn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "accounts.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := strings.Replace(schema, "public_key   BLOB UNIQUE,", "public_key   BLOB UNIQUE,\n\tprivate_key  BLOB,", 1)
+	if _, err := db.Exec(legacy); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'private_key'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("colonne private_key toujours présente (n=%d, err=%v)", n, err)
 	}
 }
 
@@ -182,7 +201,7 @@ func TestSamePublicKeyCannotBelongToTwoAccounts(t *testing.T) {
 	ctx := context.Background()
 	kp := enrolled(t, s, "a@example.com", "site-a")
 	token, _ := s.CreateAccount(ctx, "b@example.com", "site-b")
-	if err := s.ImportKeys(ctx, "b@example.com", token, kp.pub, kp.priv); !errors.Is(err, ErrInvalidCredentials) {
+	if err := s.ImportPublicKey(ctx, "b@example.com", token, kp.pub); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("clé partagée acceptée : %v", err)
 	}
 }

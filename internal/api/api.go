@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 
+	"github.com/Mayel-0/CMS-Pannel/internal/history"
 	"github.com/Mayel-0/CMS-Pannel/internal/publish"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
@@ -43,10 +44,19 @@ type PublishFunc func(r *http.Request, pages []publish.Page) (publish.Result, er
 // AlertFunc prévient Maël d'un refus ou d'une erreur. Elle ne doit jamais bloquer ni échouer la requête.
 type AlertFunc func(r *http.Request, pageID, cause string)
 
+// HistoryFunc renvoie le journal du site du compte connecté (lecture seule).
+type HistoryFunc func(r *http.Request) ([]history.Entry, error)
+
 type handler struct {
 	resolve SiteResolver
 	publish PublishFunc
 	alert   AlertFunc
+	history HistoryFunc
+}
+
+// WithHistory active GET /api/history. Il n'existe aucune route de retour arrière : la restauration est réservée à Maël.
+func WithHistory(f HistoryFunc) Option {
+	return func(h *handler) { h.history = f }
 }
 
 // Option complète le handler (publication Git, alerte email).
@@ -70,7 +80,21 @@ func New(resolve SiteResolver, opts ...Option) http.Handler {
 	mux.HandleFunc("PUT /api/pages/{id}", h.withSite(h.putPage))
 	mux.HandleFunc("POST /api/uploads", h.withSite(h.postUpload))
 	mux.HandleFunc("GET /api/uploads/{name}", h.withSite(h.getUpload))
+	mux.HandleFunc("GET /api/history", h.withSite(h.getHistory))
 	return mux
+}
+
+func (h *handler) getHistory(w http.ResponseWriter, r *http.Request, _ store.ContentStore) {
+	if h.history == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"entries": []history.Entry{}})
+		return
+	}
+	entries, err := h.history(r)
+	if err != nil {
+		serverError(w, "journal", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"entries": entries})
 }
 
 type siteFunc func(w http.ResponseWriter, r *http.Request, st store.ContentStore)

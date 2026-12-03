@@ -68,7 +68,7 @@ func main() {
 	}
 	var apiOpts []api.Option
 	if pub := publishingFromEnv(reg, mailer); pub.enabled() {
-		apiOpts = append(apiOpts, pub.option())
+		apiOpts = append(apiOpts, pub.option(), pub.historyOption())
 	}
 	mux.Handle("/api/", login.Protect(api.New(resolve, apiOpts...)))
 	front, err := ui.Handler()

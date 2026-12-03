@@ -221,3 +221,18 @@ func assertNotMerged(t *testing.T, dir, branch string) {
 		t.Fatalf("branche courante %q, attendu main", got)
 	}
 }
+
+func TestPublishRecordsAuthorInCommitBody(t *testing.T) {
+	dir := newRepo(t)
+	pub := newPublisher(dir)
+	pub.Author = "client@site.fr\nInjection: x"
+
+	if _, err := pub.Publish(context.Background(), []Page{{ID: "accueil", Files: []File{{Path: "content/accueil.json", Data: []byte(`{"titre":"b"}`)}}}}); err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+
+	msg := git(t, dir, "log", "-1", "--format=%B", "main")
+	if !strings.Contains(msg, "contenu: page accueil") || !strings.Contains(msg, "Par: client@site.frInjection: x") || strings.Contains(msg, "\nInjection") {
+		t.Fatalf("message inattendu : %q", msg)
+	}
+}

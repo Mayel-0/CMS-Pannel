@@ -13,6 +13,7 @@ import (
 	"github.com/Mayel-0/CMS-Pannel/internal/api"
 	"github.com/Mayel-0/CMS-Pannel/internal/auth"
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
+	"github.com/Mayel-0/CMS-Pannel/internal/history"
 	"github.com/Mayel-0/CMS-Pannel/internal/publish"
 )
 
@@ -54,6 +55,30 @@ func (p *publishing) enabled() bool {
 
 func (p *publishing) option() api.Option { return api.WithPublishing(p.publish, p.alert) }
 
+func (p *publishing) historyOption() api.Option { return api.WithHistory(p.history) }
+
+// history lit le journal du site de la session (jamais d'un paramètre de la requête). Même verrou que la
+// publication : git ne doit pas lire pendant un changement de branche.
+func (p *publishing) history(r *http.Request) ([]history.Entry, error) {
+	site, err := p.site(r)
+	if err != nil {
+		return nil, err
+	}
+	mu, _ := p.locks.LoadOrStore(site.ID, &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
+	ctx, cancel := contextWithTimeout(r)
+	defer cancel()
+	return history.Read(ctx, site.Repo, history.DefaultLimit)
+}
+
+func sessionEmail(r *http.Request) string {
+	if sess, ok := auth.SessionFrom(r); ok {
+		return sess.Identity.Email
+	}
+	return ""
+}
+
 func (p *publishing) publish(r *http.Request, pages []publish.Page) (publish.Result, error) {
 	site, err := p.site(r)
 	if err != nil {
@@ -65,7 +90,7 @@ func (p *publishing) publish(r *http.Request, pages []publish.Page) (publish.Res
 	ctx, cancel := contextWithTimeout(r)
 	defer cancel()
 	pub := &publish.Publisher{
-		Dir: site.Repo, Remote: site.Remote, Token: p.token,
+		Dir: site.Repo, Remote: site.Remote, Token: p.token, Author: sessionEmail(r),
 		Name: envOr("CMS_GIT_NAME", defaultGitName), Email: envOr("CMS_GIT_EMAIL", defaultGitEmail),
 		Now: time.Now, Validate: schemaValidator(site.Repo),
 	}

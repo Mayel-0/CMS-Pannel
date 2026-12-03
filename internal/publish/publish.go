@@ -74,6 +74,8 @@ type Publisher struct {
 	Token  string // jeton GitHub, lu depuis l'environnement par l'appelant ; jamais journalisé
 	Name   string // identité des commits
 	Email  string
+	// Author (email du compte) est inscrit dans chaque commit pour le journal ; vide = non précisé.
+	Author string
 	Now    func() time.Time
 	// Validate s'ajoute au contrôle JSON minimal ; nil = JSON bien formé seulement.
 	Validate Validate
@@ -181,13 +183,21 @@ func (p *Publisher) commitPages(ctx context.Context, pages []Page) (int, error) 
 		if _, err := p.git(ctx, "diff", "--cached", "--quiet"); err == nil {
 			continue // page inchangée
 		}
-		msg := "contenu: page " + sanitizeLine(pg.ID)
-		if _, err := p.git(ctx, "commit", "-q", "-m", msg); err != nil {
+		if _, err := p.git(ctx, "commit", "-q", "-m", commitMessage(pg.ID, p.Author)); err != nil {
 			return count, err
 		}
 		count++
 	}
 	return count, nil
+}
+
+// commitMessage : l'objet est lu par le journal (package history), ne pas changer le préfixe sans le mettre à jour.
+func commitMessage(pageID, author string) string {
+	msg := "contenu: page " + sanitizeLine(pageID)
+	if author != "" {
+		msg += "\n\nPar: " + sanitizeLine(author)
+	}
+	return msg
 }
 
 func sanitizeLine(s string) string {

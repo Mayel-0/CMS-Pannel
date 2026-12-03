@@ -15,7 +15,7 @@ const (
 
 // Enroller enregistre la paire de clés d'un compte (accounts.Store la satisfait).
 type Enroller interface {
-	ImportKeys(ctx context.Context, email, token string, pubPEM, privPEM []byte) error
+	ImportPublicKey(ctx context.Context, email, token string, pubPEM []byte) error
 }
 
 // EnrolHandler expose POST /api/enrol (première connexion) avec un plafond d'échecs par adresse.
@@ -62,12 +62,12 @@ func (h *EnrolHandler) recordFailure(email string) {
 }
 
 func (h *EnrolHandler) enrol(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Email, Token, PublicKey, PrivateKey string }
+	var in struct{ Email, Token, PublicKey string }
 	if !decode(w, r, &in) {
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if email == "" || in.Token == "" || in.PublicKey == "" || in.PrivateKey == "" {
+	if email == "" || in.Token == "" || in.PublicKey == "" {
 		reply(w, http.StatusBadRequest, "La demande est incomplète.")
 		return
 	}
@@ -75,7 +75,7 @@ func (h *EnrolHandler) enrol(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusTooManyRequests, lockedMessage)
 		return
 	}
-	if err := h.enroller.ImportKeys(r.Context(), email, in.Token, []byte(in.PublicKey), []byte(in.PrivateKey)); err != nil {
+	if err := h.enroller.ImportPublicKey(r.Context(), email, in.Token, []byte(in.PublicKey)); err != nil {
 		h.recordFailure(email)
 		reply(w, http.StatusUnauthorized, "Adresse ou code d’activation invalide.")
 		return

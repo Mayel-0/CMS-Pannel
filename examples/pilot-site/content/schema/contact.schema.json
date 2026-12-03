@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["telephone"],
+  "properties": {
+    "telephone": { "type": "string", "title": "Téléphone", "maxLength": 20 },
+    "adresse": { "type": "string", "title": "Adresse", "maxLength": 120 },
+    "horaires": { "type": "string", "title": "Horaires", "maxLength": 120, "x-widget": "textarea" },
+    "ferme_aujourdhui": { "type": "boolean", "title": "Fermé aujourd'hui" }
+  }
+}

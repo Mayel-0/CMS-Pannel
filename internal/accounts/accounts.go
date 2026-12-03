@@ -1,8 +1,8 @@
 // Package accounts gère les comptes du panel (SQLite) et la connexion par clé Ed25519.
 //
 // Les comptes sont créés uniquement par Maël (commande CLI) : aucune inscription.
-// La clé privée du client est conservée pour récupération ; son chiffrement au
-// repos est traité dans un ticket séparé (avant le 2e client).
+// Le serveur ne stocke que la clé publique : la clé privée reste sur le PC de Maël
+// (dossier 06_Cles-Clients), jamais sur le serveur.
 package accounts
 
 import (
@@ -40,7 +40,6 @@ CREATE TABLE IF NOT EXISTS accounts (
 	site_id      TEXT NOT NULL,
 	enrol_hash   TEXT,
 	public_key   BLOB UNIQUE,
-	private_key  BLOB,
 	revoked_at   TEXT,
 	created_at   TEXT NOT NULL
 );`
@@ -70,8 +69,29 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("création du schéma : %w", err)
 	}
+	if err := dropPrivateKeyColumn(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	now := func() time.Time { return time.Now().UTC() }
 	return &Store{db: db, now: now, challenges: newChallenges(func() time.Time { return now() })}, nil
+}
+
+// dropPrivateKeyColumn supprime, sur une base créée avant ce choix, la colonne
+// qui conservait les clés privées (les valeurs sont effacées avec la colonne).
+func dropPrivateKeyColumn(db *sql.DB) error {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'private_key'`).Scan(&n)
+	if err != nil {
+		return fmt.Errorf("lecture du schéma : %w", err)
+	}
+	if n == 0 {
+		return nil
+	}
+	if _, err := db.Exec(`ALTER TABLE accounts DROP COLUMN private_key`); err != nil {
+		return fmt.Errorf("suppression de la colonne private_key : %w", err)
+	}
+	return nil
 }
 
 // Close ferme la base.
@@ -118,10 +138,10 @@ func (s *Store) CreateAccount(ctx context.Context, email, siteID string) (string
 	return token, nil
 }
 
-// ImportKeys enregistre la paire de clés à la première connexion. Elle exige le
-// jeton d'enrôlement, ne marche qu'une fois, et vérifie que la clé privée
-// correspond à la clé publique. Toute erreur renvoie ErrInvalidCredentials.
-func (s *Store) ImportKeys(ctx context.Context, email, token string, pubPEM, privPEM []byte) error {
+// ImportPublicKey enregistre la clé publique du client à la première connexion.
+// Elle exige le jeton d'enrôlement et ne marche qu'une fois. La clé privée n'est
+// jamais reçue. Un mauvais jeton renvoie ErrInvalidCredentials.
+func (s *Store) ImportPublicKey(ctx context.Context, email, token string, pubPEM []byte) error {
 	addr, err := normalizeEmail(email)
 	if err != nil {
 		return ErrInvalidCredentials
@@ -129,13 +149,6 @@ func (s *Store) ImportKeys(ctx context.Context, email, token string, pubPEM, pri
 	pub, err := parsePublicKey(pubPEM)
 	if err != nil {
 		return err
-	}
-	priv, err := parsePrivateKey(privPEM)
-	if err != nil {
-		return err
-	}
-	if !pub.Equal(priv.Public()) {
-		return errors.New("la clé privée ne correspond pas à la clé publique")
 	}
 
 	var enrolHash sql.NullString
@@ -148,13 +161,13 @@ func (s *Store) ImportKeys(ctx context.Context, email, token string, pubPEM, pri
 		return ErrInvalidCredentials
 	}
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE accounts SET public_key = ?, private_key = ?, enrol_hash = NULL WHERE id = ? AND public_key IS NULL`,
-		[]byte(pub), []byte(privPEM), id)
+		`UPDATE accounts SET public_key = ?, enrol_hash = NULL WHERE id = ? AND public_key IS NULL`,
+		[]byte(pub), id)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return ErrInvalidCredentials // clé déjà utilisée par un autre compte
 		}
-		return fmt.Errorf("import des clés : %w", err)
+		return fmt.Errorf("import de la clé publique : %w", err)
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		return ErrInvalidCredentials

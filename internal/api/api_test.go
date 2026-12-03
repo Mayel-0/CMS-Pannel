@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Mayel-0/CMS-Pannel/internal/history"
 	"github.com/Mayel-0/CMS-Pannel/internal/publish"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
@@ -257,5 +258,51 @@ func TestPutNothingToPublishIs200WithoutAlert(t *testing.T) {
 	rec := do(h, "PUT", "/api/pages/accueil", `{"titre":"Bonjour"}`)
 	if rec.Code != 200 || len(f.alerts) != 0 {
 		t.Fatalf("code %d, alertes %v", rec.Code, f.alerts)
+	}
+}
+
+func TestHistoryReturnsEntriesOfConnectedSite(t *testing.T) {
+	_, root := setup(t)
+	st, _ := store.NewLocal(root)
+	h := New(
+		func(*http.Request) (store.ContentStore, bool) { return st, true },
+		WithHistory(func(*http.Request) ([]history.Entry, error) {
+			return []history.Entry{{Page: "accueil", By: "client@site.fr"}}, nil
+		}),
+	)
+	rec := do(h, "GET", "/api/history", "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"page":"accueil"`) || !strings.Contains(rec.Body.String(), `"by":"client@site.fr"`) {
+		t.Fatalf("code %d, corps %s", rec.Code, rec.Body)
+	}
+}
+
+func TestHistoryRequiresLogin(t *testing.T) {
+	h := New(func(*http.Request) (store.ContentStore, bool) { return nil, false })
+	if rec := do(h, "GET", "/api/history", ""); rec.Code != 401 {
+		t.Fatalf("code %d", rec.Code)
+	}
+}
+
+func TestHistoryErrorLeaksNoDetail(t *testing.T) {
+	_, root := setup(t)
+	st, _ := store.NewLocal(root)
+	h := New(
+		func(*http.Request) (store.ContentStore, bool) { return st, true },
+		WithHistory(func(*http.Request) ([]history.Entry, error) { return nil, errors.New("/srv/secret/chemin") }),
+	)
+	rec := do(h, "GET", "/api/history", "")
+	if rec.Code != 500 || strings.Contains(rec.Body.String(), "secret") {
+		t.Fatalf("code %d, corps %s", rec.Code, rec.Body)
+	}
+}
+
+func TestNoRollbackRouteIsExposed(t *testing.T) {
+	h, _ := setup(t)
+	for _, target := range []string{"/api/history/abc", "/api/restore", "/api/rollback", "/api/history/restore"} {
+		for _, method := range []string{"POST", "PUT", "DELETE"} {
+			if rec := do(h, method, target, "{}"); rec.Code != 404 && rec.Code != 405 {
+				t.Errorf("%s %s : code %d", method, target, rec.Code)
+			}
+		}
 	}
 }

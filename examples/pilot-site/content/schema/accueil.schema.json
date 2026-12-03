@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["titre"],
+  "properties": {
+    "titre": { "type": "string", "title": "Titre d'accueil", "minLength": 1, "maxLength": 80 },
+    "accroche": { "type": "string", "title": "Phrase d'accroche", "maxLength": 160, "x-widget": "textarea" },
+    "photo": { "type": "string", "title": "Photo d'accueil", "x-widget": "image" }
+  }
+}

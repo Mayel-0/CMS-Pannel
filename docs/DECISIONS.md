@@ -4,11 +4,13 @@ Dernière mise à jour : 3 décembre 2026.
 
 ## Connexion
 - Comptes créés **à la main** par Maël, aucune inscription.
-- Le client importe sa paire de clés à la première connexion.
-- Ensuite : preuve de possession de la clé par **défi signé** (la clé privée ne circule pas à chaque connexion), puis **code à 6 chiffres par email**.
+- Le client génère sa paire de clés ; seule la **clé publique** est envoyée au serveur à la première connexion (avec le jeton d'enrôlement).
+- Ensuite : preuve de possession de la clé par **défi signé** (la clé privée ne circule jamais), puis **code à 6 chiffres par email**.
 - Code : 10 min de validité, 3 essais, blocage 15 min. Session : 8 h.
-- Clé privée : copie conservée côté serveur pour récupération. En cas de perte, nouvelle paire et mise à jour de la base.
-- **Chiffrement au repos** : la clé maîtresse sera **hors dépôt et hors serveur** (sur un autre PC). À implémenter avant le 2e client.
+- **Clé privée : jamais sur le serveur** (décision de Maël, 3 décembre 2026). Elle est conservée sur son PC, dossier `06_Cles-Clients/AAAA_Nom-Client/`, et dans Bitwarden. Le serveur (VM Oracle) n'a que les clés publiques : un vol de la base ne donne aucune clé utilisable, donc pas de clé maîtresse à gérer.
+- Perte de clé par un client : nouvelle paire générée sur le PC de Maël, clé publique remplacée sur le serveur (compte révoqué ; réémettre un jeton n'existe pas encore, voir `docs/SECURITE.md`).
+- Fuite d'une clé privée client : révoquer le compte (`Revoke`), puis nouvelle paire (réémission de jeton à prévoir).
+- Permissions Unix : voir `docs/SECURITE.md`.
 
 ## Enregistrement et publication
 - Chaque enregistrement part sur une **branche de preview** `client/AAAA-MM-JJ-HHMM`, un commit par page.
@@ -18,7 +20,7 @@ Dernière mise à jour : 3 décembre 2026.
 
 ## Bouton « Annuler »
 - Il s'agit d'**annuler les modifications en cours sur la page affichée** (avant enregistrement) : le formulaire revient aux données actuelles, rien n'a été envoyé.
-- Ce n'est pas un retour arrière sur Git. La restauration d'une version déjà publiée reste réservée à Maël.
+- Ce n'est pas un retour arrière sur Git. La restauration d'une version déjà publiée reste réservée à Maël ([procédure](RESTAURATION.md)). Le client voit seulement un journal en lecture (`GET /api/history`).
 
 ## Hébergement et dépôts
 - Le CMS est un panel **unique et générique** : il route chaque requête vers le site du compte connecté. Le site du client reste en ligne séparément.

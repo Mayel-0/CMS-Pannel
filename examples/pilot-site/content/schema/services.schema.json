@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["services"],
+  "properties": {
+    "intro": { "type": "string", "title": "Introduction", "maxLength": 200, "x-widget": "textarea" },
+    "services": {
+      "type": "array",
+      "title": "Vos services",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nom"],
+        "properties": {
+          "nom": { "type": "string", "title": "Nom", "minLength": 1, "maxLength": 40 },
+          "description": { "type": "string", "title": "Description", "maxLength": 200, "x-widget": "textarea" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "pages": [
+    { "id": "accueil", "label": "Accueil", "file": "accueil.json", "schema": "schema/accueil.schema.json", "url": "/" },
+    { "id": "services", "label": "Nos services", "file": "services.json", "schema": "schema/services.schema.json", "url": "/services" },
+    { "id": "contact", "label": "Contact", "file": "contact.json", "schema": "schema/contact.schema.json", "url": "/contact" }
+  ]
+}

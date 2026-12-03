@@ -1,0 +1,7 @@
+{
+  "intro": "Sur place, à emporter ou en livraison.",
+  "services": [
+    { "nom": "Sur place", "description": "Une salle de 30 couverts." },
+    { "nom": "À emporter", "description": "Commandez par téléphone, c'est prêt en 15 minutes." }
+  ]
+}

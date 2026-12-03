@@ -1,0 +1,28 @@
+# Site pilote : le contenu est servi à côté du build, et toujours revérifié.
+# Les fichiers du build Vite portent une empreinte (cache long), pas index.html ni le contenu.
+server {
+    listen 443 ssl;
+    server_name krusty-pizza.example;
+    root /var/www/krusty-pizza/current;
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+    # "no-cache" = on peut stocker, mais il faut revérifier avant chaque usage (ETag).
+    location /content/ {
+        alias /var/www/krusty-pizza/content/;
+        default_type application/json;
+        add_header Cache-Control "no-cache";
+    }
+    # Images envoyées par le client : nom généré, jamais modifié.
+    location /uploads/ {
+        alias /var/www/krusty-pizza/uploads/;
+        add_header Cache-Control "public, max-age=86400";
+    }
+    location / {
+        try_files $uri /index.html;
+    }
+}

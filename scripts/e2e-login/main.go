@@ -99,9 +99,7 @@ func createAccount(dbPath, email string) (ed25519.PrivateKey, error) {
 		return nil, err
 	}
 	pubDER, _ := x509.MarshalPKIXPublicKey(pub)
-	privDER, _ := x509.MarshalPKCS8PrivateKey(priv)
 	pubPEM := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER})
-	privPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privDER})
 
 	st, err := accounts.Open(dbPath)
 	if err != nil {
@@ -113,7 +111,7 @@ func createAccount(dbPath, email string) (ed25519.PrivateKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	return priv, st.ImportKeys(ctx, email, token, pubPEM, privPEM)
+	return priv, st.ImportPublicKey(ctx, email, token, pubPEM)
 }
 
 func flow(email string, priv ed25519.PrivateKey) error {

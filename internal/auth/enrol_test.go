@@ -14,7 +14,7 @@ type fakeEnroller struct {
 	called bool
 }
 
-func (f *fakeEnroller) ImportKeys(_ context.Context, _, _ string, _, _ []byte) error {
+func (f *fakeEnroller) ImportPublicKey(_ context.Context, _, _ string, _ []byte) error {
 	f.called = true
 	return f.err
 }
@@ -25,7 +25,7 @@ func enrolServer(f *fakeEnroller) http.Handler {
 	return mux
 }
 
-const enrolBody = `{"email":"a@b.fr","token":"t","publicKey":"pub","privateKey":"priv"}`
+const enrolBody = `{"email":"a@b.fr","token":"t","publicKey":"pub"}`
 
 func TestEnrolSucceeds(t *testing.T) {
 	f := &fakeEnroller{}

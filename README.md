@@ -8,6 +8,7 @@ Panel d'administration léger et sécurisé : un client modifie le contenu de so
 |---|---|
 | Connaître les décisions validées (connexion, commit, refus par email, annulation, clés) | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 | Rendre un site client dynamique (JSON, schémas, Nginx) | [`docs/METHODO-SITE-DYNAMIQUE.md`](docs/METHODO-SITE-DYNAMIQUE.md) |
+| Restaurer une version publiée (réservé à Maël) | [`docs/RESTAURATION.md`](docs/RESTAURATION.md) |
 
 ## Construire
 
