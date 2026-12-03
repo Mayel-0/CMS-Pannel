@@ -5,6 +5,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/Mayel-0/CMS-Pannel/internal/api"
@@ -13,6 +14,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "account" {
+		if err := runAccount(os.Args[2:], os.Stdout); err != nil {
+			log.Fatalf("compte : %v", err)
+		}
+		return
+	}
 	configPath := flag.String("config", "sites.yaml", "chemin du fichier sites.yaml")
 	addr := flag.String("addr", "127.0.0.1:8080", "adresse d'écoute (derrière Nginx)")
 	flag.Parse()
