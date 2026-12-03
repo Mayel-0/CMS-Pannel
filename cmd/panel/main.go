@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Mayel-0/CMS-Pannel/internal/api"
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
@@ -27,6 +28,8 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
+	// Provisoire : sans comptes ni sessions (tickets CMS 4 et 5), l'API refuse tout.
+	mux.Handle("/api/", api.New(func(*http.Request) (store.ContentStore, bool) { return nil, false }))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
