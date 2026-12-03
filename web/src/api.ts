@@ -95,3 +95,6 @@ export function uploadImage(file: File, csrf: string) {
   form.append('file', file)
   return send<{ path: string }>('POST', '/api/uploads', form, csrf, false)
 }
+
+export type HistoryEntry = { date: string; page: string; by?: string }
+export const getHistory = () => get<{ entries: HistoryEntry[] }>('/api/history')

@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react'
 import { getPage, getSite, savePage, type PageData, type Site } from './api'
 import { CsrfContext } from './csrf'
 import { FormField } from './FormField'
+import { UnsavedContext } from './unsaved'
 import { kindOf } from './schema'
 
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; data: T }
@@ -11,6 +12,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Une erreur 
 export function Editor({ csrf }: { csrf: string }) {
   const [site, setSite] = useState<Load<Site>>({ state: 'loading' })
   const [current, setCurrent] = useState<string | null>(null)
+  const { guard } = useContext(UnsavedContext)
 
   useEffect(() => {
     getSite()
@@ -31,7 +33,7 @@ export function Editor({ csrf }: { csrf: string }) {
         <ul>
           {site.data.pages.map((p) => (
             <li key={p.id}>
-              <button type="button" aria-current={p.id === current ? 'page' : undefined} onClick={() => setCurrent(p.id)}>
+              <button type="button" aria-current={p.id === current ? 'page' : undefined} onClick={() => p.id !== current && guard(() => setCurrent(p.id))}>
                 {p.label}
               </button>
             </li>
@@ -48,11 +50,19 @@ const TRANSMITTED = " L'erreur a été transmise à Maël par email, il s'en occ
 
 function PageForm({ id }: { id: string }) {
   const csrf = useContext(CsrfContext)
+  const { setDirty, guard } = useContext(UnsavedContext)
   const [page, setPage] = useState<Load<PageData>>({ state: 'loading' })
   const [content, setContent] = useState<unknown>(null)
   const [reloads, setReloads] = useState(0)
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
+  const [edited, setEdited] = useState(false)
+
+  // Remonte l'état « modifié » à l'application ; remis à zéro quand la page se ferme.
+  useEffect(() => {
+    setDirty(edited)
+    return () => setDirty(false)
+  }, [edited, setDirty])
 
   useEffect(() => {
     getPage(id)
@@ -72,6 +82,7 @@ function PageForm({ id }: { id: string }) {
     try {
       const res = await savePage(id, content, csrf)
       setStatus({ kind: 'ok', text: res.message })
+      setEdited(false)
     } catch (e) {
       setStatus({ kind: 'error', text: messageOf(e) + TRANSMITTED })
     } finally {
@@ -80,7 +91,8 @@ function PageForm({ id }: { id: string }) {
   }
 
   // Annuler : abandonne les modifications non enregistrées, aucune écriture.
-  function cancel() {
+  function discard() {
+    setEdited(false)
     setStatus(null)
     setPage({ state: 'loading' })
     setReloads((n) => n + 1)
@@ -94,11 +106,11 @@ function PageForm({ id }: { id: string }) {
       <h2>{label}</h2>
       {url && <a className="button" href={url} target="_blank" rel="noreferrer">Voir la page</a>}
       {fields.map(([key, sub]) => (
-        <FormField key={key} name={key} schema={sub} value={values[key]} onChange={(v) => setContent({ ...values, [key]: v })} />
+        <FormField key={key} name={key} schema={sub} value={values[key]} onChange={(v) => { setEdited(true); setContent({ ...values, [key]: v }) }} />
       ))}
       <div className="actions">
         <button type="submit" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
-        <button type="button" onClick={cancel} disabled={saving}>Annuler</button>
+        <button type="button" onClick={() => (edited ? guard(discard) : discard())} disabled={saving}>Annuler</button>
       </div>
       {status && <p role={status.kind === 'error' ? 'alert' : 'status'} className={status.kind === 'error' ? 'error' : 'hint'}>{status.text}</p>}
     </form>
