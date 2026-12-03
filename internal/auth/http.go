@@ -1,0 +1,188 @@
+package auth
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"time"
+)
+
+const (
+	cookieName = "cms_session"
+	csrfHeader = "X-CSRF-Token"
+	maxBody    = 8 << 10
+)
+
+// KeyAuthenticator est la première étape : preuve de possession de la clé.
+// accounts.Store la satisfait via un adaptateur (voir cmd/panel).
+type KeyAuthenticator interface {
+	Challenge(email string) (string, error)
+	Authenticate(ctx context.Context, email, nonce string, signature []byte) (Identity, error)
+}
+
+// Handler expose les routes de connexion et protège le reste de l'API.
+type Handler struct {
+	svc  *Service
+	keys KeyAuthenticator
+}
+
+// NewHandler assemble le service de codes et la vérification de clé.
+func NewHandler(svc *Service, keys KeyAuthenticator) *Handler {
+	return &Handler{svc: svc, keys: keys}
+}
+
+// Routes monte les routes /api/login*, /api/logout et /api/session.
+func (h *Handler) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/login/challenge", h.challenge)
+	mux.HandleFunc("POST /api/login", h.login)
+	mux.HandleFunc("POST /api/login/verify", h.verify)
+	mux.Handle("POST /api/logout", h.Protect(http.HandlerFunc(h.logout)))
+	mux.Handle("GET /api/session", h.Protect(http.HandlerFunc(h.session)))
+}
+
+type ctxKey struct{}
+
+// SessionFrom renvoie la session posée par Protect (le site du compte vient d'ici).
+func SessionFrom(r *http.Request) (Session, bool) {
+	s, ok := r.Context().Value(ctxKey{}).(Session)
+	return s, ok
+}
+
+// Protect exige une session valide et, sur les écritures, le jeton CSRF.
+func (h *Handler) Protect(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(cookieName)
+		if err != nil {
+			reply(w, http.StatusUnauthorized, "Vous devez vous connecter.")
+			return
+		}
+		sess, ok := h.svc.Session(c.Value)
+		if !ok {
+			reply(w, http.StatusUnauthorized, "Votre session a expiré, reconnectez-vous.")
+			return
+		}
+		if !safeMethod(r.Method) &&
+			subtle.ConstantTimeCompare([]byte(r.Header.Get(csrfHeader)), []byte(sess.CSRF)) != 1 {
+			reply(w, http.StatusForbidden, "Requête refusée, rechargez la page.")
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess)))
+	})
+}
+
+func safeMethod(m string) bool {
+	return m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions
+}
+
+func (h *Handler) challenge(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Email string }
+	if !decode(w, r, &in) {
+		return
+	}
+	nonce, err := h.keys.Challenge(in.Email)
+	if err != nil {
+		fail(w, "défi", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"nonce": nonce})
+}
+
+func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Email, Nonce, Signature string }
+	if !decode(w, r, &in) {
+		return
+	}
+	sig, err := base64.StdEncoding.DecodeString(in.Signature)
+	if err != nil {
+		reply(w, http.StatusUnauthorized, "Identifiants invalides.")
+		return
+	}
+	id, err := h.keys.Authenticate(r.Context(), in.Email, in.Nonce, sig)
+	if err != nil {
+		reply(w, http.StatusUnauthorized, "Identifiants invalides.")
+		return
+	}
+	pending, err := h.svc.StartCode(id)
+	switch {
+	case errors.Is(err, ErrLocked):
+		reply(w, http.StatusTooManyRequests, lockedMessage)
+	case err != nil:
+		fail(w, "envoi du code", err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]string{"pending": pending})
+	}
+}
+
+const lockedMessage = "Trop d'essais. Réessayez dans 15 minutes."
+
+func (h *Handler) verify(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Pending, Code string }
+	if !decode(w, r, &in) {
+		return
+	}
+	sess, err := h.svc.VerifyCode(in.Pending, in.Code)
+	switch {
+	case errors.Is(err, ErrLocked):
+		reply(w, http.StatusTooManyRequests, lockedMessage)
+	case errors.Is(err, ErrBadCode):
+		reply(w, http.StatusUnauthorized, "Code incorrect ou expiré.")
+	case err != nil:
+		fail(w, "ouverture de session", err)
+	default:
+		http.SetCookie(w, &http.Cookie{
+			Name: cookieName, Value: sess.Token, Path: "/",
+			MaxAge:   int(sessionTTL / time.Second),
+			HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
+		})
+		writeJSON(w, http.StatusOK, map[string]string{"csrf": sess.CSRF, "email": sess.Identity.Email})
+	}
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(cookieName); err == nil {
+		h.svc.Logout(c.Value)
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: cookieName, Value: "", Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
+	})
+	writeJSON(w, http.StatusOK, map[string]string{"message": "Vous êtes déconnecté."})
+}
+
+// session redonne le jeton CSRF après un rechargement de la page.
+func (h *Handler) session(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFrom(r)
+	writeJSON(w, http.StatusOK, map[string]string{"csrf": sess.CSRF, "email": sess.Identity.Email})
+}
+
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		reply(w, http.StatusBadRequest, "La demande est incomplète.")
+		return false
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("auth : écriture de la réponse : %v", err)
+	}
+}
+
+func reply(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"message": msg})
+}
+
+func fail(w http.ResponseWriter, what string, err error) {
+	log.Printf("auth : %s : %v", what, err)
+	reply(w, http.StatusInternalServerError, "Une erreur est survenue, Maël a été prévenu.")
+}

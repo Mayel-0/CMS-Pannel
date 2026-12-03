@@ -1,0 +1,24 @@
+# Exemple Nginx pour le panel (à adapter : domaine, certificat, port).
+# Dans le bloc http { } :
+limit_req_zone $binary_remote_addr zone=cms_login:10m rate=5r/m;
+limit_req_status 429;
+
+server {
+    listen 443 ssl;
+    server_name panel.example.com;
+    # ssl_certificate ... ; ssl_certificate_key ... ;
+
+    # Connexion : 5 requêtes/minute par IP (rafale de 5), pour freiner l'énumération et le spam d'emails.
+    location /api/login {
+        limit_req zone=cms_login burst=5 nodelay;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}

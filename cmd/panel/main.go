@@ -8,7 +8,9 @@ import (
 	"os"
 	"time"
 
+	"github.com/Mayel-0/CMS-Pannel/internal/accounts"
 	"github.com/Mayel-0/CMS-Pannel/internal/api"
+	"github.com/Mayel-0/CMS-Pannel/internal/auth"
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
@@ -22,6 +24,7 @@ func main() {
 	}
 	configPath := flag.String("config", "sites.yaml", "chemin du fichier sites.yaml")
 	addr := flag.String("addr", "127.0.0.1:8080", "adresse d'écoute (derrière Nginx)")
+	dbPath := flag.String("db", "accounts.db", "chemin de la base SQLite des comptes")
 	flag.Parse()
 
 	reg, err := config.Load(*configPath)
@@ -34,9 +37,33 @@ func main() {
 		}
 	}
 
+	accts, err := accounts.Open(*dbPath)
+	if err != nil {
+		log.Fatalf("comptes : %v", err)
+	}
+	defer accts.Close()
+	svc, err := auth.NewService(smtpFromEnv(), nil)
+	if err != nil {
+		log.Fatalf("authentification : %v", err)
+	}
+	login := auth.NewHandler(svc, keyAuth{accts})
+
 	mux := http.NewServeMux()
-	// Provisoire : sans comptes ni sessions (tickets CMS 4 et 5), l'API refuse tout.
-	mux.Handle("/api/", api.New(func(*http.Request) (store.ContentStore, bool) { return nil, false }))
+	login.Routes(mux)
+	// Le site est déduit de la session du compte, jamais de la requête.
+	resolve := func(r *http.Request) (store.ContentStore, bool) {
+		sess, ok := auth.SessionFrom(r)
+		if !ok {
+			return nil, false
+		}
+		site, ok := reg.Lookup(sess.Identity.SiteID)
+		if !ok {
+			return nil, false
+		}
+		st, err := store.NewLocal(site.Dir)
+		return st, err == nil
+	}
+	mux.Handle("/api/", login.Protect(api.New(resolve)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
