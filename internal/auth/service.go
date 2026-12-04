@@ -37,8 +37,9 @@ type Mailer interface {
 
 // Identity est le compte authentifié par sa clé. Le site vient d'ici, jamais de la requête.
 type Identity struct {
-	Email  string
-	SiteID string
+	Email      string
+	SiteID     string
+	Generation int64 // génération du compte à la connexion (voir Service.SetValidator)
 }
 
 // Session est une session ouverte. Token va dans le cookie, CSRF dans l'en-tête des écritures.
@@ -61,6 +62,8 @@ type Service struct {
 	mailer Mailer
 	now    func() time.Time
 	secret []byte // clé HMAC : un code de 6 chiffres haché seul se retrouve en 1 s
+
+	valid func(Identity) bool // nil = aucune vérification (tests)
 
 	mu       sync.Mutex
 	pending  map[string]*pendingCode
@@ -98,6 +101,12 @@ func (s *Service) mac(v string) []byte {
 	h.Write([]byte(v))
 	return h.Sum(nil)
 }
+
+// SetValidator branche un contrôle appliqué à chaque requête et à chaque code :
+// une session ou un code dont le compte a été révoqué ou réémis est refusé.
+func (s *Service) SetValidator(f func(Identity) bool) { s.valid = f }
+
+func (s *Service) stillValid(id Identity) bool { return s.valid == nil || s.valid(id) }
 
 // StartCode envoie un code à 6 chiffres et renvoie l'identifiant de l'attente.
 // À appeler seulement après la vérification de la clé.
@@ -144,7 +153,7 @@ func (s *Service) VerifyCode(pendingID, code string) (Session, error) {
 	defer s.mu.Unlock()
 	now := s.now()
 	p, ok := s.pending[pendingID]
-	if !ok || now.After(p.expires) {
+	if !ok || now.After(p.expires) || !s.stillValid(p.identity) {
 		delete(s.pending, pendingID)
 		return Session{}, ErrBadCode
 	}
@@ -187,7 +196,7 @@ func (s *Service) Session(token string) (Session, bool) {
 	if !ok {
 		return Session{}, false
 	}
-	if s.now().After(sess.expires) {
+	if s.now().After(sess.expires) || !s.stillValid(sess.Identity) {
 		delete(s.sessions, key)
 		return Session{}, false
 	}

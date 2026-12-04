@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"net/http"
@@ -48,6 +49,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("authentification : %v", err)
 	}
+	svc.SetValidator(func(id auth.Identity) bool {
+		return accts.StillValid(context.Background(), id.Email, id.Generation)
+	})
 	login := auth.NewHandler(svc, keyAuth{accts})
 
 	mux := http.NewServeMux()

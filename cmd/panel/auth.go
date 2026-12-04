@@ -17,7 +17,7 @@ func (k keyAuth) Authenticate(ctx context.Context, email, nonce string, sig []by
 	if err != nil {
 		return auth.Identity{}, err
 	}
-	return auth.Identity{Email: acc.Email, SiteID: acc.SiteID}, nil
+	return auth.Identity{Email: acc.Email, SiteID: acc.SiteID, Generation: acc.Generation}, nil
 }
 
 // smtpFromEnv lit la config SMTP (CMS_SMTP_ADDR, _USER, _PASS, _FROM). Les

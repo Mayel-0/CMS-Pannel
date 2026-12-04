@@ -241,3 +241,95 @@ func TestAccountPersistsAcrossReopen(t *testing.T) {
 		t.Fatalf("connexion après réouverture : %v", err)
 	}
 }
+
+func TestReissuedAccountRefusesOldKeyAndOldSession(t *testing.T) {
+	s := openTemp(t)
+	ctx := context.Background()
+	old := enrolled(t, s, "a@example.com", "site-a")
+	acc, err := login(t, s, "a@example.com", old.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.StillValid(ctx, acc.Email, acc.Generation) {
+		t.Fatal("session valide refusée avant la réémission")
+	}
+
+	token, err := s.Reissue(ctx, "a@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := login(t, s, "a@example.com", old.key); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("ancienne clé acceptée : %v", err)
+	}
+	if s.StillValid(ctx, acc.Email, acc.Generation) {
+		t.Fatal("ancienne session toujours valide")
+	}
+
+	fresh := newKeyPair(t)
+	if err := s.ImportPublicKey(ctx, "a@example.com", token, fresh.pub); err != nil {
+		t.Fatalf("ré-enrôlement refusé : %v", err)
+	}
+	got, err := login(t, s, "a@example.com", fresh.key)
+	if err != nil || got.SiteID != "site-a" {
+		t.Fatalf("nouvelle clé refusée ou site changé : %+v %v", got, err)
+	}
+}
+
+func TestReissueAfterRevokeReopensAccountOnSameSite(t *testing.T) {
+	s := openTemp(t)
+	ctx := context.Background()
+	enrolled(t, s, "a@example.com", "site-a")
+	if err := s.Revoke(ctx, "a@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	token, err := s.Reissue(ctx, "a@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ImportPublicKey(ctx, "a@example.com", token, newKeyPair(t).pub); err != nil {
+		t.Fatalf("compte révoqué non ré-enrôlable : %v", err)
+	}
+}
+
+func TestReissueUnknownAccountIsNotFound(t *testing.T) {
+	if _, err := openTemp(t).Reissue(context.Background(), "nobody@example.com"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("attendu ErrNotFound, obtenu %v", err)
+	}
+}
+
+func TestReissuedTokenIsSingleUseAndExpires(t *testing.T) {
+	s := openTemp(t)
+	ctx := context.Background()
+	enrolled(t, s, "a@example.com", "site-a")
+
+	token, _ := s.Reissue(ctx, "a@example.com")
+	if err := s.ImportPublicKey(ctx, "a@example.com", token, newKeyPair(t).pub); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ImportPublicKey(ctx, "a@example.com", token, newKeyPair(t).pub); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("jeton réutilisé : %v", err)
+	}
+
+	expired, _ := s.Reissue(ctx, "a@example.com")
+	now := s.now()
+	s.now = func() time.Time { return now.Add(EnrolTokenTTL + time.Minute) }
+	if err := s.ImportPublicKey(ctx, "a@example.com", expired, newKeyPair(t).pub); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("jeton expiré accepté : %v", err)
+	}
+}
+
+func TestOpenUpgradesLegacyDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "accounts.db")
+	db, _ := sql.Open("sqlite", path)
+	db.Exec(`CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE,
+		site_id TEXT NOT NULL, enrol_hash TEXT, public_key BLOB UNIQUE, revoked_at TEXT, created_at TEXT NOT NULL)`)
+	db.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := s.CreateAccount(context.Background(), "a@example.com", "site-a"); err != nil {
+		t.Fatalf("base ancienne non mise à niveau : %v", err)
+	}
+}

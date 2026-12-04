@@ -10,11 +10,11 @@ import (
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
 )
 
-// runAccount traite « panel account create|revoke » : seul moyen de gérer les
+// runAccount traite « panel account create|revoke|reissue » : seul moyen de gérer les
 // comptes, il n'existe aucune inscription publique.
 func runAccount(args []string, out io.Writer) error {
-	if len(args) == 0 || (args[0] != "create" && args[0] != "revoke") {
-		return fmt.Errorf("usage : panel account create|revoke -email … [-site …]")
+	if len(args) == 0 || (args[0] != "create" && args[0] != "revoke" && args[0] != "reissue") {
+		return fmt.Errorf("usage : panel account create|revoke|reissue -email … [-site …]")
 	}
 	fs := flag.NewFlagSet("account "+args[0], flag.ContinueOnError)
 	dbPath := fs.String("db", "accounts.db", "chemin de la base SQLite des comptes")
@@ -37,6 +37,15 @@ func runAccount(args []string, out io.Writer) error {
 			return err
 		}
 		fmt.Fprintln(out, "compte révoqué")
+		return nil
+	}
+
+	if args[0] == "reissue" {
+		token, err := store.Reissue(ctx, *email)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "compte ré-enrôlable : ancienne clé et sessions invalidées. Jeton d'enrôlement (affiché une seule fois, valable %s, à remettre au client) :\n%s\n", accounts.EnrolTokenTTL, token)
 		return nil
 	}
 

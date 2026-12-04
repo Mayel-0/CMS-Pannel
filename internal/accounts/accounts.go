@@ -41,14 +41,20 @@ CREATE TABLE IF NOT EXISTS accounts (
 	enrol_hash   TEXT,
 	public_key   BLOB UNIQUE,
 	revoked_at   TEXT,
-	created_at   TEXT NOT NULL
+	created_at   TEXT NOT NULL,
+	enrol_expires TEXT,
+	generation   INTEGER NOT NULL DEFAULT 0
 );`
+
+// EnrolTokenTTL est la durée de vie d'un jeton d'enrôlement.
+const EnrolTokenTTL = 72 * time.Hour
 
 // Account est un compte client, lié à un seul site.
 type Account struct {
-	ID     int64
-	Email  string
-	SiteID string
+	ID         int64
+	Email      string
+	SiteID     string
+	Generation int64 // change à chaque réémission : invalide les sessions en cours
 }
 
 // Store ouvre la base des comptes.
@@ -73,6 +79,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := addMissingColumns(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	now := func() time.Time { return time.Now().UTC() }
 	return &Store{db: db, now: now, challenges: newChallenges(func() time.Time { return now() })}, nil
 }
@@ -90,6 +100,26 @@ func dropPrivateKeyColumn(db *sql.DB) error {
 	}
 	if _, err := db.Exec(`ALTER TABLE accounts DROP COLUMN private_key`); err != nil {
 		return fmt.Errorf("suppression de la colonne private_key : %w", err)
+	}
+	return nil
+}
+
+// addMissingColumns met à niveau une base créée avant la réémission de jeton.
+func addMissingColumns(db *sql.DB) error {
+	for _, c := range []struct{ name, ddl string }{
+		{"enrol_expires", "TEXT"},
+		{"generation", "INTEGER NOT NULL DEFAULT 0"},
+	} {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = ?`, c.name).Scan(&n); err != nil {
+			return fmt.Errorf("lecture du schéma : %w", err)
+		}
+		if n > 0 {
+			continue
+		}
+		if _, err := db.Exec(`ALTER TABLE accounts ADD COLUMN ` + c.name + ` ` + c.ddl); err != nil {
+			return fmt.Errorf("ajout de la colonne %s : %w", c.name, err)
+		}
 	}
 	return nil
 }
@@ -121,14 +151,14 @@ func (s *Store) CreateAccount(ctx context.Context, email, siteID string) (string
 	if strings.TrimSpace(siteID) == "" {
 		return "", errors.New("identifiant de site manquant")
 	}
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
+	token, err := newEnrolToken()
+	if err != nil {
 		return "", err
 	}
-	token := base64.RawURLEncoding.EncodeToString(raw)
+	now := s.now()
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO accounts (email, site_id, enrol_hash, created_at) VALUES (?, ?, ?, ?)`,
-		addr, siteID, hashToken(token), s.now().Format(time.RFC3339))
+		`INSERT INTO accounts (email, site_id, enrol_hash, enrol_expires, created_at) VALUES (?, ?, ?, ?, ?)`,
+		addr, siteID, hashToken(token), now.Add(EnrolTokenTTL).Format(time.RFC3339), now.Format(time.RFC3339))
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return "", ErrAccountExists
@@ -136,6 +166,50 @@ func (s *Store) CreateAccount(ctx context.Context, email, siteID string) (string
 		return "", fmt.Errorf("création du compte : %w", err)
 	}
 	return token, nil
+}
+
+func newEnrolToken() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// Reissue ré-enrôle un compte (révoqué, clé perdue ou compromise) : l'ancienne
+// clé publique est effacée, les sessions en cours sont invalidées (génération
+// incrémentée) et un nouveau jeton à usage unique, limité dans le temps, est
+// renvoyé. Le compte reste lié à son site.
+func (s *Store) Reissue(ctx context.Context, email string) (string, error) {
+	addr, err := normalizeEmail(email)
+	if err != nil {
+		return "", err
+	}
+	token, err := newEnrolToken()
+	if err != nil {
+		return "", err
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE accounts SET public_key = NULL, revoked_at = NULL, enrol_hash = ?, enrol_expires = ?,
+		 generation = generation + 1 WHERE email = ?`,
+		hashToken(token), s.now().Add(EnrolTokenTTL).Format(time.RFC3339), addr)
+	if err != nil {
+		return "", fmt.Errorf("réémission : %w", err)
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return "", ErrNotFound
+	}
+	return token, nil
+}
+
+// StillValid dit si une session ouverte avec cette génération reste valable :
+// compte présent, non révoqué, non réémis depuis.
+func (s *Store) StillValid(ctx context.Context, email string, generation int64) bool {
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM accounts WHERE email = ? AND revoked_at IS NULL
+		 AND public_key IS NOT NULL AND generation = ?`, email, generation).Scan(&n)
+	return err == nil && n == 1
 }
 
 // ImportPublicKey enregistre la clé publique du client à la première connexion.
@@ -151,14 +225,17 @@ func (s *Store) ImportPublicKey(ctx context.Context, email, token string, pubPEM
 		return err
 	}
 
-	var enrolHash sql.NullString
+	var enrolHash, expires sql.NullString
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`SELECT id, enrol_hash FROM accounts WHERE email = ? AND public_key IS NULL AND revoked_at IS NULL`, addr).
-		Scan(&id, &enrolHash)
+		`SELECT id, enrol_hash, enrol_expires FROM accounts WHERE email = ? AND public_key IS NULL AND revoked_at IS NULL`, addr).
+		Scan(&id, &enrolHash, &expires)
 	if err != nil || !enrolHash.Valid ||
 		subtle.ConstantTimeCompare([]byte(enrolHash.String), []byte(hashToken(token))) != 1 {
 		return ErrInvalidCredentials
+	}
+	if exp, perr := time.Parse(time.RFC3339, expires.String); expires.Valid && (perr != nil || !s.now().Before(exp)) {
+		return ErrInvalidCredentials // jeton expiré
 	}
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE accounts SET public_key = ?, enrol_hash = NULL WHERE id = ? AND public_key IS NULL`,
@@ -217,9 +294,9 @@ func (s *Store) Authenticate(ctx context.Context, email, nonce string, signature
 	var acc Account
 	var pub []byte
 	err = s.db.QueryRowContext(ctx,
-		`SELECT id, email, site_id, public_key FROM accounts
+		`SELECT id, email, site_id, public_key, generation FROM accounts
 		 WHERE email = ? AND revoked_at IS NULL AND public_key IS NOT NULL`, addr).
-		Scan(&acc.ID, &acc.Email, &acc.SiteID, &pub)
+		Scan(&acc.ID, &acc.Email, &acc.SiteID, &pub, &acc.Generation)
 	if err != nil || len(pub) != ed25519.PublicKeySize ||
 		!ed25519.Verify(ed25519.PublicKey(pub), SignedMessage(nonce), signature) {
 		return Account{}, ErrInvalidCredentials

@@ -153,3 +153,26 @@ func TestCodeIsNotStoredInClear(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionAndPendingCodeDieWhenValidatorRefuses(t *testing.T) {
+	s, m, _ := newTestService(t)
+	valid := true
+	s.SetValidator(func(Identity) bool { return valid })
+
+	pending, _ := s.StartCode(alice)
+	sess, err := s.VerifyCode(pending, m.code(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.Session(sess.Token); !ok {
+		t.Fatal("session refusée alors que le compte est valide")
+	}
+	pending, _ = s.StartCode(alice)
+	valid = false
+	if _, ok := s.Session(sess.Token); ok {
+		t.Fatal("session toujours valide après réémission")
+	}
+	if _, err := s.VerifyCode(pending, m.code(t)); !errors.Is(err, ErrBadCode) {
+		t.Fatalf("code accepté après réémission : %v", err)
+	}
+}
