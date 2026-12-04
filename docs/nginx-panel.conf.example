@@ -1,15 +1,36 @@
-# Exemple Nginx pour le panel (à adapter : domaine, certificat, port).
+# Exemple Nginx pour le panel : https://edit.mael-llado.com (à adapter : certificat, port).
 # Dans le bloc http { } :
 limit_req_zone $binary_remote_addr zone=cms_login:10m rate=5r/m;
+limit_req_zone $binary_remote_addr zone=cms_api:10m rate=10r/s;
 limit_req_status 429;
+
+# HTTP : tout est redirigé vers HTTPS.
+server {
+    listen 80;
+    server_name edit.mael-llado.com;
+    return 301 https://$host$request_uri;
+}
 
 server {
     listen 443 ssl;
-    server_name panel.example.com;
+    http2 on;
+    server_name edit.mael-llado.com;
     # ssl_certificate ... ; ssl_certificate_key ... ;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    client_max_body_size 6m; # images (le panel fixe ses propres limites)
 
-    # Connexion : 5 requêtes/minute par IP (rafale de 5), pour freiner l'énumération et le spam d'emails.
-    location /api/login {
+    # En-têtes de sécurité (always : aussi sur les erreurs).
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+
+    # Connexion, envoi de codes et enrôlement : 5 requêtes/minute par IP (rafale de 5),
+    # pour freiner l'énumération, le spam d'emails et l'essai de codes.
+    location ~ ^/api/(login|enrol) {
         limit_req zone=cms_login burst=5 nodelay;
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
@@ -17,6 +38,7 @@ server {
     }
 
     location / {
+        limit_req zone=cms_api burst=30 nodelay;
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;

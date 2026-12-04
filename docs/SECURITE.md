@@ -19,9 +19,45 @@ sudo chown panel:panel /var/lib/panel/accounts.db && sudo chmod 600 /var/lib/pan
 - Nginx lit via le groupe (`www-data` ajouté au groupe `panel`), n'écrit nulle part.
 - Le service systemd tourne avec `User=panel`, `NoNewPrivileges=true`, `ProtectSystem=strict` et `ReadWritePaths=` limité à `content/`, `uploads/` et au dossier de la base.
 
-## Rotation
-- Clé client compromise ou perdue : `Revoke` du compte, puis nouvelle paire générée sur le PC de Maël. Limite connue : l'email étant unique, un compte révoqué ne peut pas être recréé ; il manque une commande « réémettre un jeton d'enrôlement » (à ajouter avant le 2e client).
+## Rotation et réémission de jeton
+- Clé client perdue ou compromise, ou compte révoqué : `panel account reissue -email client@exemple.fr` (même `-db` que le panel).
+  - L'ancienne clé publique est effacée, le compte est rouvert et lié au **même site** (aucun changement de site possible).
+  - Toutes les sessions et tous les codes en cours du compte sont invalidés immédiatement (le panel contrôle la « génération » du compte à chaque requête, y compris pour un panel déjà démarré).
+  - Un nouveau jeton d'enrôlement est affiché une seule fois : usage unique, valable 72 h. Le remettre au client, qui importe sa nouvelle paire de clés.
+  - Limite : rien n'empêche techniquement de ré-importer l'ancienne clé ; générer une nouvelle paire sur le PC de Maël.
+- Les jetons d'enrôlement des nouveaux comptes (`account create`) expirent aussi après 72 h ; pour en obtenir un autre, utiliser `reissue`.
 - Secrets (SMTP, jetons) : variables d'environnement, à renouveler chez le fournisseur puis redémarrer le service.
 
+## Sauvegarde de `accounts.db`
+Script `scripts/backup-accounts.sh`, **lancé chaque jour sur le Mac de Maël** (la VM ne détient ni la copie ni la passphrase) :
+1. Sur la VM : copie cohérente (`VACUUM INTO`) dans un dossier temporaire privé, lue par SSH puis effacée.
+2. Sur le Mac : chiffrement AES-256 (`openssl`, PBKDF2) avec une passphrase stockée dans un fichier `600` (copie dans Bitwarden), écriture en `600` dans un dossier `700` hors dépôt Git (`*.enc` est ignoré par Git).
+3. Rétention : 30 jours (`KEEP_DAYS`), les plus anciennes sont supprimées.
+
+Exemple launchd/cron (tous les jours à 3 h) :
+```sh
+0 3 * * * PANEL_SSH="ssh -i ~/.ssh/panel-backup panel@<vm>" BACKUP_DIR="$HOME/Backups/panel" PASS_FILE="$HOME/.panel-backup-pass" /chemin/CMS-Pannel/scripts/backup-accounts.sh
+```
+L'utilisateur SSH de sauvegarde doit pouvoir lire `accounts.db` et avoir `sqlite3` ; une clé SSH dédiée, limitée à cette commande, est préférable.
+
+### Restauration (testée de bout en bout)
+```sh
+PASS_FILE=~/.panel-backup-pass scripts/restore-accounts.sh ~/Backups/panel/accounts-<date>.db.enc /tmp/accounts-restaure.db
+```
+Le script déchiffre, refuse d'écraser un fichier existant, vérifie l'intégrité SQLite et affiche le nombre de comptes. Remise en place sur la VM :
+```sh
+sudo systemctl stop panel
+scp /tmp/accounts-restaure.db <vm>:/tmp/ && ssh <vm> 'sudo install -o panel -g panel -m 600 /tmp/accounts-restaure.db /var/lib/panel/accounts.db && rm /tmp/accounts-restaure.db'
+sudo systemctl start panel
+```
+Les sessions étant en mémoire, tout le monde se reconnecte. Supprimer ensuite la copie en clair sur le Mac. Essai réalisé : sauvegarde d'une base de test via `PANEL_SSH="sh -c"`, restauration (2 comptes retrouvés), mauvaise passphrase refusée sans fichier laissé, passphrase en `644` refusée.
+
+## Serveur
+Voir `docs/nginx-panel.conf.example` (domaine `edit.mael-llado.com`) :
+- HTTPS uniquement (80 → 301), TLS 1.2/1.3, HSTS, `nosniff`, `X-Frame-Options: DENY`, CSP, `Referrer-Policy`, pas de version Nginx.
+- Limitation de débit : 5 requêtes/min par IP (rafale de 5) sur `/api/login*` (défi, clé, envoi et vérification de code) et `/api/enrol` ; 10 req/s sur le reste. Un test (`cmd/panel/nginx_test.go`) empêche de retirer ces protections de l'exemple.
+- Cookie de session posé par le panel : `HttpOnly`, `Secure`, `SameSite=Strict`, 8 h (test `TestCookieFlags`). Écritures protégées par jeton CSRF.
+- Si le panel passe par Cloudflare Tunnel, garder la règle « HTTPS uniquement » et la limitation de débit côté Nginx (l'IP vue est alors celle du tunnel : configurer `real_ip_header CF-Connecting-IP`).
+
 ## Avant le 2e client
-Revue de sécurité (Quentin) : séparation stricte compte/site, chemins autorisés, upload d'images.
+Revue de sécurité (Quentin, à lancer par Maël) : séparation stricte compte/site, chemins autorisés, upload d'images. Dossier prêt : [REVUE-SECURITE.md](REVUE-SECURITE.md).

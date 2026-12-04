@@ -18,6 +18,10 @@ Dernière mise à jour : 3 décembre 2026.
 - **Refus ou erreur** : la branche est conservée, Maël reçoit un **email**, et le client voit un message disant que l'erreur a été transmise à Maël et qu'il s'en occupe au plus vite.
 - Envoi des emails par SMTP. **V0 : Gmail** avec mot de passe d'application (idéalement un compte dédié). Cible plus tard : domaine `mael-llado.com` via Resend. Seules les variables d'environnement changent.
 
+## Interface et domaine
+- **Texte brut** seulement en V0 (pas d'éditeur enrichi).
+- Domaine du panel : **`edit.mael-llado.com`** (`admin.` est déjà utilisé). À confirmer avant la configuration Nginx et Cloudflare.
+
 ## Bouton « Annuler »
 - Il s'agit d'**annuler les modifications en cours sur la page affichée** (avant enregistrement) : le formulaire revient aux données actuelles, rien n'a été envoyé.
 - Ce n'est pas un retour arrière sur Git. La restauration d'une version déjà publiée reste réservée à Maël ([procédure](RESTAURATION.md)). Le client voit seulement un journal en lecture (`GET /api/history`).
