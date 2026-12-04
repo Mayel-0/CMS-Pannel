@@ -24,3 +24,4 @@ dist/
 /internal/ui/static/*
 !/internal/ui/static/.gitkeep
 /bin/
+*.enc
