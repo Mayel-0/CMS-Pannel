@@ -143,6 +143,9 @@ func safeRelative(p string) error {
 	return nil
 }
 
+// syncMain aligne main sur le dépôt distant. Si main local a des commits que le distant n'a pas
+// (push raté, ou main distant qui a avancé entre-temps), ils sont gardés sur rescue/main-<date>
+// avant l'alignement : rien n'est perdu, et l'enregistrement suivant ne reste pas bloqué.
 func (p *Publisher) syncMain(ctx context.Context) error {
 	if _, err := p.git(ctx, "checkout", "-q", mainBranch); err != nil {
 		return err
@@ -150,7 +153,17 @@ func (p *Publisher) syncMain(ctx context.Context) error {
 	if p.Remote == "" {
 		return nil
 	}
-	_, err := p.git(ctx, "pull", "-q", "--ff-only", p.Remote, mainBranch)
+	if _, err := p.git(ctx, "fetch", "-q", p.Remote, mainBranch); err != nil {
+		return err
+	}
+	if _, err := p.git(ctx, "merge-base", "--is-ancestor", mainBranch, "FETCH_HEAD"); err == nil {
+		_, err := p.git(ctx, "merge", "-q", "--ff-only", "FETCH_HEAD")
+		return err
+	}
+	if _, err := p.git(ctx, "branch", "rescue/main-"+p.Now().Format(branchLayout), mainBranch); err != nil {
+		return err
+	}
+	_, err := p.git(ctx, "reset", "-q", "--hard", "FETCH_HEAD")
 	return err
 }
 
@@ -320,18 +333,30 @@ func (p *Publisher) abandon(ctx context.Context, branch string) {
 }
 
 // merge fusionne en avance rapide (la branche part de main) puis pousse main et la branche.
+// Si le push de main échoue, main local revient où il était : un commit jamais publié ne reste pas
+// sur main. La branche, elle, est gardée (et poussée si possible) pour examen.
 func (p *Publisher) merge(ctx context.Context, branch string) error {
 	if _, err := p.git(ctx, "checkout", "-q", mainBranch); err != nil {
 		return err
 	}
+	out, err := p.git(ctx, "rev-parse", mainBranch)
+	if err != nil {
+		return err
+	}
+	before := strings.TrimSpace(out)
 	if _, err := p.git(ctx, "merge", "-q", "--ff-only", branch); err != nil {
 		return err
 	}
 	if p.Remote == "" {
 		return nil
 	}
-	_, err := p.git(ctx, "push", "-q", p.Remote, mainBranch, branch)
-	return err
+	_, pushErr := p.git(ctx, "push", "-q", p.Remote, mainBranch, branch)
+	if pushErr == nil {
+		return nil
+	}
+	_, resetErr := p.git(ctx, "reset", "-q", "--hard", before)
+	_, _ = p.git(ctx, "push", "-q", p.Remote, branch)
+	return errors.Join(pushErr, resetErr)
 }
 
 // git lance git dans le clone. Le jeton passe par l'environnement (pas par les arguments visibles dans ps).

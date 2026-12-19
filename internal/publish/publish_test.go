@@ -236,3 +236,97 @@ func TestPublishRecordsAuthorInCommitBody(t *testing.T) {
 		t.Fatalf("message inattendu : %q", msg)
 	}
 }
+
+// newRemotePair : dépôt de travail + dépôt distant nu, main déjà poussé.
+func newRemotePair(t *testing.T) (dir, remote string) {
+	t.Helper()
+	dir = newRepo(t)
+	remote = t.TempDir()
+	git(t, remote, "init", "-q", "--bare", "-b", "main")
+	git(t, dir, "remote", "add", "origin", remote)
+	git(t, dir, "push", "-q", "origin", "main")
+	return dir, remote
+}
+
+// advanceRemote simule un développeur qui pousse sur main depuis un autre clone.
+func advanceRemote(t *testing.T, remote, file string) {
+	t.Helper()
+	other := t.TempDir()
+	git(t, other, "clone", "-q", remote, ".")
+	git(t, other, "config", "user.email", "d@example.com")
+	git(t, other, "config", "user.name", "dev")
+	if err := os.WriteFile(filepath.Join(other, file), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, other, "add", "-A")
+	git(t, other, "commit", "-q", "-m", "dev")
+	git(t, other, "push", "-q", "origin", "main")
+}
+
+func TestPublishFollowsRemoteMainWhenItAdvanced(t *testing.T) {
+	dir, remote := newRemotePair(t)
+	advanceRemote(t, remote, "README.md")
+	p := newPublisher(dir)
+	p.Remote = "origin"
+
+	_, err := p.Publish(context.Background(), []Page{{ID: "a", Files: []File{{Path: "content/a.json", Data: []byte("{}")}}}})
+
+	if err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+	if git(t, remote, "rev-parse", "main") != git(t, dir, "rev-parse", "main") {
+		t.Fatal("main distant ≠ main local")
+	}
+	if git(t, remote, "show", "main:README.md") != "x" {
+		t.Fatal("le commit du développeur a disparu de main")
+	}
+}
+
+func TestPublishKeepsDivergedLocalMainOnRescueBranch(t *testing.T) {
+	dir, remote := newRemotePair(t)
+	// Cas réel : un push raté a laissé un commit client sur main local, puis main distant a avancé.
+	if err := os.WriteFile(filepath.Join(dir, "content", "old.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", "contenu: page old")
+	stuck := git(t, dir, "rev-parse", "main")
+	advanceRemote(t, remote, "README.md")
+	p := newPublisher(dir)
+	p.Remote = "origin"
+
+	_, err := p.Publish(context.Background(), []Page{{ID: "a", Files: []File{{Path: "content/a.json", Data: []byte("{}")}}}})
+
+	if err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+	if git(t, remote, "rev-parse", "main") != git(t, dir, "rev-parse", "main") {
+		t.Fatal("main distant ≠ main local")
+	}
+	if git(t, dir, "rev-parse", "rescue/main-2026-12-03-1405") != stuck {
+		t.Fatal("le commit resté sur main local n'est pas conservé sur la branche de secours")
+	}
+}
+
+func TestPublishRollsBackLocalMainWhenPushIsRefused(t *testing.T) {
+	dir, remote := newRemotePair(t)
+	hook := filepath.Join(remote, "hooks", "update")
+	script := "#!/bin/sh\n[ \"$1\" = refs/heads/main ] && exit 1\nexit 0\n"
+	if err := os.WriteFile(hook, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := git(t, dir, "rev-parse", "main")
+	p := newPublisher(dir)
+	p.Remote = "origin"
+
+	res, err := p.Publish(context.Background(), []Page{{ID: "a", Files: []File{{Path: "content/a.json", Data: []byte("{}")}}}})
+
+	if err == nil {
+		t.Fatal("un push refusé doit renvoyer une erreur")
+	}
+	if git(t, dir, "rev-parse", "main") != before {
+		t.Fatalf("main local garde un commit jamais poussé (err=%v)", err)
+	}
+	git(t, dir, "rev-parse", "--verify", res.Branch)
+	git(t, remote, "rev-parse", "--verify", res.Branch)
+}
