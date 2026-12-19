@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Editor } from './Editor'
 import { FormField } from './FormField'
+import { field } from './testing'
 import type { Schema } from './schema'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -79,8 +80,27 @@ describe('FormField', () => {
     render(<Harness schema={{ type: 'array', title: 'Horaires', items: { type: 'string' } }} initial={['lun']} />)
     await userEvent.click(screen.getByRole('button', { name: /Ajouter à « Horaires »/ }))
     expect(out()).toEqual(['lun', ''])
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Horaires 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer « lun »' }))
     expect(out()).toEqual([''])
+  })
+
+  it('liste d’objets : un bloc replié par élément, nommé par son contenu', async () => {
+    const schema: Schema = { type: 'array', title: 'Menu de l’en-tête', items: { type: 'object', title: 'Lien', properties: {
+      libelle: { type: 'string', title: 'Texte' },
+      ancre: { type: 'string', title: 'Section', enum: ['carte', 'infos'], 'x-enumLabels': { carte: 'La carte', infos: 'Horaires et accès' } },
+    } } }
+    render(<Harness schema={schema} initial={[{ libelle: 'La carte', ancre: 'carte' }, { libelle: '', ancre: 'infos' }]} />)
+    const bloc = screen.getByText('La carte', { selector: 'summary' }).closest('details')!
+    expect(bloc.open).toBe(false)
+    expect(screen.getByText('Horaires et accès', { selector: 'summary' })).toBeInTheDocument() // texte vide : libellé du choix
+    expect(screen.getAllByRole('option', { name: 'Horaires et accès', hidden: true })).toHaveLength(2) // vrais libellés, pas « infos »
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer « La carte »', hidden: true }))
+    expect(out()).toEqual([{ libelle: '', ancre: 'infos' }])
+  })
+
+  it('élément sans aucun texte : nom de repli numéroté', () => {
+    render(<Harness schema={{ type: 'array', title: 'Liens', items: { type: 'object', title: 'Lien', properties: { t: { type: 'string', title: 'T' } } } }} initial={[{ t: '' }]} />)
+    expect(screen.getByText('Lien 1', { selector: 'summary' })).toBeInTheDocument()
   })
 
   it('bloc repliable avec titre et aide', () => {
@@ -102,11 +122,11 @@ describe('Editor', () => {
     }
     vi.stubGlobal('fetch', vi.fn((u: string) => Promise.resolve(new Response(JSON.stringify(pages[u]), { status: pages[u] ? 200 : 404 }))))
     render(<Editor csrf="tok" />)
-    expect(await screen.findByLabelText('Titre d’accueil')).toHaveValue('Bonjour')
+    expect(await screen.findByRole('button', { name: 'Bandeau 1 champ' })).toBeInTheDocument()
     expect(screen.getAllByRole('option', { name: 'Accueil' })).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Voir en ligne' })).toHaveAttribute('href', '/')
     expect(screen.getByText(/Aperçu indisponible/)).toBeInTheDocument() // adresse relative : pas de cadre
-    expect(screen.getByText('Bandeau').closest('details')).toHaveAttribute('open') // 1re section ouverte
+    expect(await field('Bandeau', 'Titre d’accueil')).toHaveValue('Bonjour')
     await waitFor(() => expect(screen.queryByText('Chargement…')).toBeNull())
   })
 })

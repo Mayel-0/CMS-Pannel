@@ -23,12 +23,13 @@ uploads/
 
 ## 5. Écrire les schémas (JSON Schema)
 Libellés en français, `maxLength`, textes d'aide, 6 à 8 champs visibles par bloc. Widgets via `x-widget` (ex. `image`).
+Chaque propriété de 1er niveau devient une section de l'éditeur : lui donner un `title` parlant (« Haut de page »). Pour un `enum`, `x-enumLabels` donne le texte affiché au client (`{ "infos": "Horaires et accès" }`) ; la valeur enregistrée ne change pas. Dans une liste d'objets, le 1er texte rempli nomme l'élément (« Supprimer « La carte » ») : mettre ce champ en premier.
 
 ## 6. Brancher le site
 - Le site fait `fetch('/content/<page>.json')` au chargement.
 - Toujours prévoir une **valeur par défaut** si un champ manque.
 - Promotions : afficher le prix promo seulement si la date du jour est dans `from`–`to`.
-- **Aperçu en direct** (MAEL-443) : poser `data-cms="<page>.<chemin>"` sur chaque texte modifiable (ex. `data-cms="accueil.hero.titre"`, liste : `accueil.midi.pockets.0.nom`) ; le chemin suit le JSON de la page. Copier le pont `src/content/apercu.ts` du site pilote Croustill' Pizza, le démarrer dans `main.tsx` seulement si `enApercu()` (ouvert dans le panel avec `?cms-preview`), et faire passer le brouillon devant le fichier dans le hook de contenu (`brouillon(page)`, voir `useContenu.ts`). Origine du panel : `VITE_CMS_PANEL_ORIGIN` au build (défaut `https://edit.mael-llado.com`).
+- **Aperçu en direct** (MAEL-443) : poser `data-cms="<page>.<chemin>"` sur chaque texte modifiable (ex. `data-cms="accueil.hero.titre"`, liste : `accueil.midi.pockets.0.nom`) ; le chemin suit le JSON de la page. Copier le pont `src/content/apercu.ts` du site pilote Croustill' Pizza, le démarrer dans `main.tsx` seulement si `enApercu()` (ouvert dans le panel avec `?cms-preview`), et faire passer le brouillon devant le fichier dans le hook de contenu (`brouillon(page)`, voir `useContenu.ts`). Origine du panel : `VITE_CMS_PANEL_ORIGIN` au build (défaut `https://edit.mael-llado.com`). Ouvrir une section envoie `cms:actif` avec le chemin de la section (`accueil.carte`, sans libellé) : le pont fait défiler jusqu'à son premier `data-cms`.
 
 ## 7. Déclarer le site dans le panel
 Ajouter l'entrée dans `sites.yaml` (id, dossier, domaine, dépôt). Créer le compte à la main.

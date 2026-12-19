@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { field } from './testing'
 
 const pages = [{ id: 'accueil', label: 'Accueil' }, { id: 'contact', label: 'Contact' }]
 const page = (id: string) => ({
@@ -20,7 +21,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const edit = async () => userEvent.type(await screen.findByLabelText('Titre'), '!')
+const edit = async () => userEvent.type(await field('Titre', 'Titre'), '!')
 const openHistory = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
   await userEvent.click(screen.getByRole('button', { name: 'Historique' }))
@@ -29,7 +30,7 @@ const openHistory = async () => {
 describe('avertissement avant perte de données', () => {
   it('aucun message si rien n’a été modifié', async () => {
     render(<App />)
-    await screen.findByLabelText('Titre')
+    await field('Titre', 'Titre')
     await openHistory()
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(await screen.findByRole('heading', { name: 'Historique' })).toBeTruthy()
@@ -42,7 +43,7 @@ describe('avertissement avant perte de données', () => {
     expect(screen.getByRole('alertdialog').textContent).toMatch(/perdues/)
     await userEvent.click(screen.getByRole('button', { name: 'Rester sur la page' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect((screen.getByLabelText('Titre') as HTMLInputElement).value).toBe('Bonjour!')
+    expect((screen.getByLabelText('Titre', { selector: 'input' }) as HTMLInputElement).value).toBe('Bonjour!')
   })
 
   it('Continuer abandonne les modifications et change de page', async () => {
@@ -60,13 +61,13 @@ describe('avertissement avant perte de données', () => {
     await userEvent.selectOptions(screen.getByLabelText('Page'), 'Contact')
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(screen.getByLabelText('Titre')).toHaveValue('Bonjour!')
+    expect(screen.getByLabelText('Titre', { selector: 'input' })).toHaveValue('Bonjour!')
   })
 
   it('le bouton Annuler de l’en-tête prévient aussi', async () => {
     render(<App />)
     await edit()
-    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tout annuler' }))
     expect(screen.getByRole('alertdialog')).toBeTruthy()
   })
 })

@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Editor } from './Editor'
+import { field, openSection } from './testing'
 
 const SITE = 'https://site.example'
 const pages = [{ id: 'accueil', label: 'Accueil', url: `${SITE}/` }]
@@ -37,9 +38,23 @@ async function ouvrir() {
 }
 
 describe('aperçu en direct (pont panel → site)', () => {
+  it('ouvrir une section fait défiler l’aperçu jusqu’à elle, sans étiquette', async () => {
+    const { post } = await ouvrir()
+    await openSection('Infos')
+    await waitFor(() => expect(post).toHaveBeenCalledWith({ type: 'cms:actif', chemin: 'accueil.infos', libelle: '' }, SITE))
+  })
+
+  it('écran étroit : passer à l’onglet Aperçu renvoie le repère pour que le site défile', async () => {
+    const { post } = await ouvrir()
+    await userEvent.click(await field('Haut de page', 'Titre'))
+    post.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
+    await waitFor(() => expect(post).toHaveBeenCalledWith({ type: 'cms:actif', chemin: 'accueil.hero.titre', libelle: 'Titre' }, SITE))
+  })
+
   it('envoie le brouillon au site pendant la frappe, à son origine exacte, sans enregistrer', async () => {
     const { post } = await ouvrir()
-    await userEvent.type(screen.getByLabelText('Titre'), ' !')
+    await userEvent.type(await field('Haut de page', 'Titre'), ' !')
     await waitFor(() => expect(post).toHaveBeenCalledWith(
       { type: 'cms:contenu', page: 'accueil', contenu: { hero: { titre: 'Bonjour !' }, infos: { tel: '01' } } }, SITE,
     ))
@@ -49,16 +64,15 @@ describe('aperçu en direct (pont panel → site)', () => {
 
   it('le champ actif est entouré sur le site, avec son libellé', async () => {
     const { post } = await ouvrir()
-    await userEvent.click(screen.getByLabelText('Titre'))
+    await userEvent.click(await field('Haut de page', 'Titre'))
     expect(post).toHaveBeenCalledWith({ type: 'cms:actif', chemin: 'accueil.hero.titre', libelle: 'Titre' }, SITE)
   })
 
   it('clic sur un texte du site : ouvre la section et met le focus dans le bon champ', async () => {
     const { fromSite } = await ouvrir()
-    const infos = screen.getByText('Infos').closest('details')!
-    expect(infos.open).toBe(false)
+    expect(screen.queryByLabelText('Téléphone')).toBeNull()
     fromSite({ type: 'cms:clic', chemin: 'accueil.infos.tel' })
-    expect(infos.open).toBe(true)
+    expect(screen.getByRole('heading', { name: 'Infos' })).toBeInTheDocument()
     expect(screen.getByLabelText('Téléphone')).toHaveFocus()
   })
 
@@ -67,14 +81,14 @@ describe('aperçu en direct (pont panel → site)', () => {
     fromSite({ type: 'cms:clic', chemin: 'accueil.infos.tel' }, 'https://pirate.example')
     fromSite({ type: 'cms:clic', chemin: 'accueil.infos.tel' }, SITE, window)
     fromSite({ type: 'cms:clic', chemin: 'accueil.infos.tel"]' })
-    expect(screen.getByLabelText('Téléphone')).not.toHaveFocus()
+    expect(screen.queryByLabelText('Téléphone')).toBeNull()
   })
 
   it('n’envoie rien tant que le site n’a pas annoncé son pont', async () => {
     render(<Editor csrf="tok" />)
     const frame = (await screen.findByTitle('Aperçu : Accueil')) as HTMLIFrameElement
     const post = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => undefined)
-    await userEvent.type(screen.getByLabelText('Titre'), 'x')
+    await userEvent.type(await field('Haut de page', 'Titre'), 'x')
     await new Promise((r) => setTimeout(r, 200))
     expect(post).not.toHaveBeenCalled()
   })

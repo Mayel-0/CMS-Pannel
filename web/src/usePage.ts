@@ -1,13 +1,12 @@
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { getPage, savePage, type PageData } from './api'
 import { UnsavedContext } from './unsaved'
+import { edit, redo as redoDraft, startDraft, undo as undoDraft } from './undo'
 
 export type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; data: T }
 export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'ok'; at: Date } | { kind: 'error'; text: string }
 
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Une erreur est survenue.')
-
-const TRANSMITTED = " L'erreur a été transmise à Maël par email, il s'en occupe au plus vite."
 
 // Nombre de champs (feuilles) qui diffèrent : c'est ce que voit le client, pas le nombre de frappes.
 export function countChanges(a: unknown, b: unknown): number {
@@ -24,7 +23,8 @@ export function countChanges(a: unknown, b: unknown): number {
 export function usePage(id: string | null, csrf: string) {
   const { setDirty } = useContext(UnsavedContext)
   const [page, setPage] = useState<Load<PageData>>({ state: 'loading' })
-  const [content, setContent] = useState<unknown>(null)
+  const [draft, setDraft] = useState(() => startDraft<unknown>(null))
+  const content = draft.value
   const [reloads, setReloads] = useState(0)
   const [save, setSave] = useState<SaveState>({ kind: 'idle' })
 
@@ -46,16 +46,20 @@ export function usePage(id: string | null, csrf: string) {
       .then((data) => {
         if (!alive) return
         setPage({ state: 'ok', data })
-        setContent(data.content)
+        setDraft(startDraft(data.content))
       })
       .catch((e) => alive && setPage({ state: 'error', message: messageOf(e) }))
     return () => { alive = false }
   }, [id, reloads])
 
   const update = useCallback((next: unknown) => {
-    setContent(next)
+    setDraft((d) => edit(d, next, Date.now()))
     setSave((s) => (s.kind === 'error' ? { kind: 'idle' } : s))
   }, [])
+  const undo = useCallback(() => setDraft(undoDraft), [])
+  const redo = useCallback(() => setDraft(redoDraft), [])
+  const canUndo = page.state === 'ok' && draft.past.length > 0
+  const canRedo = page.state === 'ok' && draft.future.length > 0
 
   async function submit() {
     if (!id || page.state !== 'ok' || save.kind === 'saving') return
@@ -65,12 +69,13 @@ export function usePage(id: string | null, csrf: string) {
       setPage({ state: 'ok', data: { ...page.data, content } })
       setSave({ kind: 'ok', at: new Date() })
     } catch (e) {
-      setSave({ kind: 'error', text: messageOf(e) + TRANSMITTED })
+      // Le serveur dit lui-même quand l'erreur a été transmise à Maël : ne rien ajouter (sinon la phrase apparaît deux fois).
+      setSave({ kind: 'error', text: messageOf(e) })
     }
   }
 
   // Annuler : abandonne les modifications non enregistrées, aucune écriture.
   const discard = () => setReloads((n) => n + 1)
 
-  return { page, content, changes, save, update, submit, discard }
+  return { page, content, changes, save, update, submit, discard, undo, redo, canUndo, canRedo }
 }

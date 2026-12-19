@@ -11,13 +11,26 @@ type Props = {
   changes: number
   save: SaveState
   canEdit: boolean
+  canUndo: boolean
+  canRedo: boolean
   onPage: (id: string) => void
   onSave: () => void
   onCancel: () => void
+  onUndo: () => void
+  onRedo: () => void
   onHistory: () => void
   onLogout: () => void
   siteUrl?: string
   children?: ReactNode // réglages d'aperçu, placés avant les actions
+}
+
+// Flèche courbe dessinée pour le panel ; retournée horizontalement pour « Rétablir ».
+function Arrow({ flip = false }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" style={flip ? { transform: 'scaleX(-1)' } : undefined}>
+      <path d="M7 4 3 8l4 4M3.5 8H12a5 5 0 0 1 0 10H9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
 }
 
 const time = (d: Date) => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
@@ -55,7 +68,13 @@ export function EditorHeader(p: Props) {
       </p>
       {p.children}
       <div className="entete__actions">
-        <button type="button" className="bouton bouton--annuler" aria-disabled={idle} onClick={guarded(p.onCancel)}>Annuler</button>
+        <div className="historique-edition" role="group" aria-label="Historique des modifications">
+          <button type="button" className="bouton bouton--icone" aria-label="Annuler la dernière modification" title="Annuler la dernière modification"
+            aria-disabled={!p.canUndo} onClick={() => { if (p.canUndo) p.onUndo() }}><Arrow /></button>
+          <button type="button" className="bouton bouton--icone" aria-label="Rétablir la modification" title="Rétablir la modification"
+            aria-disabled={!p.canRedo} onClick={() => { if (p.canRedo) p.onRedo() }}><Arrow flip /></button>
+        </div>
+        <button type="button" className="bouton bouton--annuler" aria-disabled={idle} onClick={guarded(p.onCancel)}>Tout annuler</button>
         <button type="button" className="bouton bouton--principal" aria-disabled={idle} aria-keyshortcuts="Control+S Meta+S" onClick={guarded(p.onSave)}>
           Enregistrer
         </button>
@@ -108,7 +127,7 @@ function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLog
       </button>
       <ul id="menu-liste" className="menu__liste" hidden={!open}>
         <li className="menu__compte">Connecté : {email}</li>
-        {canCancel && <li className="menu__annuler"><button type="button" onClick={pick(onCancel)}>Annuler les modifications</button></li>}
+        {canCancel && <li className="menu__annuler"><button type="button" onClick={pick(onCancel)}>Tout annuler</button></li>}
         {hasGlobal && <li><button type="button" onClick={pick(onGlobal)}>Informations générales du site</button></li>}
         <li><button type="button" onClick={pick(onHistory)}>Historique</button></li>
         {siteUrl && <li><a href={siteUrl} target="_blank" rel="noreferrer">Voir le site en ligne</a></li>}

@@ -11,6 +11,7 @@ export type Schema = {
   minimum?: number
   maximum?: number
   'x-widget'?: string
+  'x-enumLabels'?: Record<string, string> // libellé affiché pour chaque valeur de `enum`
 }
 
 export function kindOf(s: Schema): Schema['type'] {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Editor } from './Editor'
 import { previewUrl } from './Preview'
 import { countChanges } from './usePage'
+import { field, openSection } from './testing'
 
 const SITE = 'https://site.example'
 const pages = [
@@ -34,7 +35,7 @@ afterEach(() => vi.unstubAllGlobals())
 const puts = () => calls.filter((c) => c.init?.method === 'PUT')
 
 describe('layout de l’éditeur', () => {
-  it('affiche la vraie page du site à droite et suit le sélecteur', async () => {
+  it('affiche la vraie page du site dans l’aperçu et suit le sélecteur', async () => {
     render(<Editor csrf="tok" />)
     expect(await screen.findByTitle('Aperçu : Page d’accueil')).toHaveAttribute('src', `${SITE}/?cms-preview=1`)
     await userEvent.selectOptions(screen.getByLabelText('Page'), 'Fiche')
@@ -43,7 +44,7 @@ describe('layout de l’éditeur', () => {
 
   it('Informations générales : dans le menu, pas dans le sélecteur', async () => {
     render(<Editor csrf="tok" />)
-    await screen.findByLabelText('Titre')
+    await openSection('Haut de page')
     expect(screen.queryByRole('option', { name: 'Informations générales' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
     await userEvent.click(screen.getByRole('button', { name: 'Informations générales du site' }))
@@ -52,7 +53,7 @@ describe('layout de l’éditeur', () => {
 
   it('Enregistrer de l’en-tête : inactif sans modification, compte les champs modifiés, enregistre', async () => {
     render(<Editor csrf="tok" />)
-    await screen.findByLabelText('Titre')
+    await openSection('Haut de page')
     const save = screen.getByRole('button', { name: 'Enregistrer' })
     expect(save).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('status')).toHaveTextContent('Tout est enregistré')
@@ -67,14 +68,14 @@ describe('layout de l’éditeur', () => {
 
   it('Ctrl + S enregistre la page ouverte', async () => {
     render(<Editor csrf="tok" />)
-    await userEvent.type(await screen.findByLabelText('Titre'), '!')
+    await userEvent.type(await field('Haut de page', 'Titre'), '!')
     await userEvent.keyboard('{Control>}s{/Control}')
     expect(puts().at(-1)?.url).toBe('/api/pages/accueil')
   })
 
   it('menu : Échap le ferme et rend le focus au bouton', async () => {
     render(<Editor csrf="tok" />)
-    await screen.findByLabelText('Titre')
+    await openSection('Haut de page')
     const menu = screen.getByRole('button', { name: 'Menu' })
     await userEvent.click(menu)
     expect(menu).toHaveAttribute('aria-expanded', 'true')
@@ -83,11 +84,42 @@ describe('layout de l’éditeur', () => {
     expect(menu).toHaveFocus()
   })
 
-  it('sections repliables : seule la première est ouverte', async () => {
+  it('liste des sections au départ, sans aucun champ ouvert', async () => {
     render(<Editor csrf="tok" />)
-    await screen.findByLabelText('Titre')
-    expect(screen.getByText('Haut de page').closest('details')).toHaveAttribute('open')
-    expect(screen.getByText('Infos').closest('details')).not.toHaveAttribute('open')
+    expect(await screen.findByRole('button', { name: 'Haut de page 2 champs' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Infos 1 champ' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Titre')).toBeNull()
+  })
+
+  it('une section s’ouvre avec un bouton retour qui ramène à la liste', async () => {
+    render(<Editor csrf="tok" />)
+    await openSection('Haut de page')
+    expect(screen.getByRole('heading', { name: 'Haut de page' })).toHaveFocus()
+    expect(screen.getByLabelText('Titre')).toHaveValue('Bonjour')
+    expect(screen.queryByLabelText('Téléphone')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Toutes les sections/ }))
+    expect(screen.getByRole('button', { name: 'Haut de page 2 champs' })).toHaveFocus()
+  })
+
+  it('annuler / rétablir dans l’en-tête', async () => {
+    render(<Editor csrf="tok" />)
+    const titre = await field('Haut de page', 'Titre')
+    const undo = screen.getByRole('button', { name: 'Annuler la dernière modification' })
+    const redo = screen.getByRole('button', { name: 'Rétablir la modification' })
+    expect(undo).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.type(titre, ' !')
+    await userEvent.click(undo)
+    expect(titre).toHaveValue('Bonjour')
+    expect(screen.getByRole('status')).toHaveTextContent('Tout est enregistré')
+    await userEvent.click(redo)
+    expect(titre).toHaveValue('Bonjour !')
+    expect(redo).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('l’aide ne parle pas de « droite » (onglet Aperçu sur écran étroit)', async () => {
+    render(<Editor csrf="tok" />)
+    await screen.findByRole('button', { name: /^Haut de page/ })
+    expect(screen.queryByText(/à droite/)).toBeNull()
   })
 })
 
