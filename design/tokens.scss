@@ -1,0 +1,47 @@
+// CMS-Pannel : tokens de l'éditeur (maquette v1, 2026-12-19, Léa)
+// Le panel est un outil : il reste neutre pour que le site du client soit la vedette.
+// Toute modification passe par Léa.
+
+// Couleurs
+$encre:        #1C1F23; // texte et bouton Enregistrer : un seul bouton foncé dans l'écran
+$encre-doux:   #50565E; // texte secondaire, compteurs (7,4:1 sur blanc)
+$papier:       #FFFFFF; // en-tête et panneau gauche
+$table:        #E9EBED; // fond derrière l'aperçu : gris froid, ne concurrence aucune charte client
+$filet:        #D5D9DC; // séparateurs décoratifs uniquement
+$bord-champ:   #7A8087; // bord des champs et boutons secondaires (4,1:1, exigé ≥ 3:1)
+$repere:       #0B57D0; // « ce que je modifie » : contour sur le site, champ actif, focus clavier.
+                        // Déjà la couleur du focus du panel actuel, on garde la continuité.
+$repere-voile: rgba(11, 87, 208, .07); // survol d'un champ ou d'un élément du site
+$attente:      #7A4E00; // modifications non enregistrées (6,6:1 sur $attente-fond)
+$attente-fond: #FFF3D6;
+$erreur:       #B00020; // reprise du panel actuel
+$erreur-fond:  #FDECEE;
+$ok:           #1E6B3A; // « Enregistré à 14 h 32 »
+$ok-fond:      #E6F3EA;
+
+// Police : une seule, pensée pour la lisibilité (clients non techniques, mairies)
+$f-panel: "Atkinson Hyperlegible", system-ui, sans-serif; // @fontsource/atkinson-hyperlegible, 400 et 700
+
+// Échelle typo, ratio ~1,15 (outil dense), base 15 px
+$t-0: .8125rem; // 13 px : compteurs, aides, nom de fichier
+$t-1: .9375rem; // 15 px : libellés, champs, boutons
+$t-2: 1.0625rem; // 17 px : réserve
+$t-3: 1.25rem;  // 20 px : titre de la page dans le panneau, titre du dialogue
+
+// Espacements, base 4 px (outil compact), multiples de 8 pour les blocs
+$e-1: 4px; $e-2: 8px; $e-3: 12px; $e-4: 16px; $e-5: 24px; $e-6: 32px;
+
+// Dimensions
+$h-entete:   56px;  // en-tête fixe
+$l-panneau:  360px; // panneau gauche (fourchette du ticket : 320–380)
+$bp-etroit:  900px; // en dessous : une seule colonne + bascule Modifier / Aperçu
+$apercu-max: 1280px;
+$apercu-mobile: 390px;
+
+// Rayons : faibles, différents selon l'objet
+$r-champ:  4px;
+$r-bouton: 6px;
+$r-cadre:  8px; // cadre de l'aperçu, dialogue
+
+// Ombre : une seule, pour ce qui flotte (menu)
+$ombre-flottant: 0 8px 24px -8px rgba(28, 31, 35, .35);
