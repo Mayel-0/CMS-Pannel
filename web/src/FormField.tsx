@@ -2,34 +2,35 @@ import { useId, type ReactNode } from 'react'
 import { ImageField } from './ImageField'
 import { kindOf, type Schema } from './schema'
 
-type Props = { name: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }
+// `path` : chemin du champ dans le JSON de la page (« hero.titre »), repris par l'attribut data-cms du site.
+type Props = { name: string; path?: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }
 
 const NEAR_LIMIT = 0.9 // compteur en ambre à 90 %
 const LONG_TEXT = 60 // au-delà, zone multiligne : les titres longs se lisent mieux sur 2 lignes (décision Maël 2026-12-19)
 
-export function FormField({ name, schema, value, onChange }: Props) {
+export function FormField({ name, path = name, schema, value, onChange }: Props) {
   const kind = kindOf(schema)
   const label = schema.title ?? name
   if (schema['x-widget'] === 'image') return <ImageField label={label} schema={schema} value={value} onChange={onChange} />
-  if (kind === 'object') return <ObjectBlock label={label} schema={schema} value={value} onChange={onChange} />
-  if (kind === 'array') return <ListField label={label} schema={schema} value={value} onChange={onChange} />
-  return <Leaf label={label} kind={kind} schema={schema} value={value} onChange={onChange} />
+  if (kind === 'object') return <ObjectBlock label={label} path={path} schema={schema} value={value} onChange={onChange} />
+  if (kind === 'array') return <ListField label={label} path={path} schema={schema} value={value} onChange={onChange} />
+  return <Leaf label={label} path={path} kind={kind} schema={schema} value={value} onChange={onChange} />
 }
 
-function ObjectBlock({ label, schema, value, onChange }: Omit<Props, 'name'> & { label: string }) {
+function ObjectBlock({ label, path, schema, value, onChange }: Omit<Props, 'name'> & { label: string }) {
   const obj = (value ?? {}) as Record<string, unknown>
   return (
     <fieldset className="groupe">
       <legend>{label}</legend>
       {schema.description && <p className="hint">{schema.description}</p>}
       {Object.entries(schema.properties ?? {}).map(([key, sub]) => (
-        <FormField key={key} name={key} schema={sub} value={obj[key]} onChange={(v) => onChange({ ...obj, [key]: v })} />
+        <FormField key={key} name={key} path={`${path}.${key}`} schema={sub} value={obj[key]} onChange={(v) => onChange({ ...obj, [key]: v })} />
       ))}
     </fieldset>
   )
 }
 
-function ListField({ label, schema, value, onChange }: Omit<Props, 'name'> & { label: string }) {
+function ListField({ label, path, schema, value, onChange }: Omit<Props, 'name'> & { label: string }) {
   const list = Array.isArray(value) ? value : []
   const item = schema.items ?? { type: 'string' as const }
   return (
@@ -40,6 +41,7 @@ function ListField({ label, schema, value, onChange }: Omit<Props, 'name'> & { l
         <div key={i} className="list-item">
           <FormField
             name={`${label} ${i + 1}`}
+            path={`${path}.${i}`}
             schema={{ ...item, title: item.title ?? `${label} ${i + 1}` }}
             value={entry}
             onChange={(v) => onChange(list.map((e, j) => (j === i ? v : e)))}
@@ -72,14 +74,14 @@ function emptyValue(s: Schema): unknown {
   }
 }
 
-type LeafProps = { label: string; kind: Schema['type']; schema: Schema; value: unknown; onChange: (v: unknown) => void }
+type LeafProps = { label: string; path?: string; kind: Schema['type']; schema: Schema; value: unknown; onChange: (v: unknown) => void }
 
-function Leaf({ label, kind, schema, value, onChange }: LeafProps) {
+function Leaf({ label, path, kind, schema, value, onChange }: LeafProps) {
   const id = useId()
   const hintId = `${id}-hint`
   const describedBy = schema.description ? hintId : undefined
   const wrap = (control: ReactNode, counter?: ReactNode) => (
-    <div className="field">
+    <div className="field" data-path={path}>
       <label htmlFor={id}>{label}</label>
       {control}
       {schema.description && <p id={hintId} className="hint">{schema.description}</p>}
@@ -89,7 +91,7 @@ function Leaf({ label, kind, schema, value, onChange }: LeafProps) {
 
   if (kind === 'boolean') {
     return (
-      <div className="field">
+      <div className="field" data-path={path}>
         <label className="check">
           <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} aria-describedby={describedBy} />
           {label}

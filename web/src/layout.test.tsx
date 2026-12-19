@@ -36,9 +36,9 @@ const puts = () => calls.filter((c) => c.init?.method === 'PUT')
 describe('layout de l’éditeur', () => {
   it('affiche la vraie page du site à droite et suit le sélecteur', async () => {
     render(<Editor csrf="tok" />)
-    expect(await screen.findByTitle('Aperçu : Page d’accueil')).toHaveAttribute('src', `${SITE}/`)
+    expect(await screen.findByTitle('Aperçu : Page d’accueil')).toHaveAttribute('src', `${SITE}/?cms-preview=1`)
     await userEvent.selectOptions(screen.getByLabelText('Page'), 'Fiche')
-    expect(await screen.findByTitle('Aperçu : Fiche')).toHaveAttribute('src', `${SITE}/carte/margherita`)
+    expect(await screen.findByTitle('Aperçu : Fiche')).toHaveAttribute('src', `${SITE}/carte/margherita?cms-preview=1`)
   })
 
   it('Informations générales : dans le menu, pas dans le sélecteur', async () => {
@@ -96,7 +96,7 @@ describe('utilitaires', () => {
     expect(previewUrl('/')).toBeNull()
     expect(previewUrl('javascript:alert(1)')).toBeNull()
     expect(previewUrl(undefined)).toBeNull()
-    expect(previewUrl('https://site.example/#carte')).toBe('https://site.example/#carte')
+    expect(previewUrl('https://site.example/#carte')).toBe('https://site.example/?cms-preview=1#carte')
   })
 
   it('countChanges compte les champs, pas les frappes', () => {

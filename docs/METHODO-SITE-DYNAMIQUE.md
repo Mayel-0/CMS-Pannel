@@ -28,6 +28,7 @@ Libellés en français, `maxLength`, textes d'aide, 6 à 8 champs visibles par b
 - Le site fait `fetch('/content/<page>.json')` au chargement.
 - Toujours prévoir une **valeur par défaut** si un champ manque.
 - Promotions : afficher le prix promo seulement si la date du jour est dans `from`–`to`.
+- **Aperçu en direct** (MAEL-443) : poser `data-cms="<page>.<chemin>"` sur chaque texte modifiable (ex. `data-cms="accueil.hero.titre"`, liste : `accueil.midi.pockets.0.nom`) ; le chemin suit le JSON de la page. Copier le pont `src/content/apercu.ts` du site pilote Croustill' Pizza, le démarrer dans `main.tsx` seulement si `enApercu()` (ouvert dans le panel avec `?cms-preview`), et faire passer le brouillon devant le fichier dans le hook de contenu (`brouillon(page)`, voir `useContenu.ts`). Origine du panel : `VITE_CMS_PANEL_ORIGIN` au build (défaut `https://edit.mael-llado.com`).
 
 ## 7. Déclarer le site dans le panel
 Ajouter l'entrée dans `sites.yaml` (id, dossier, domaine, dépôt). Créer le compte à la main.

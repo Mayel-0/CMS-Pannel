@@ -4,7 +4,7 @@ import { CsrfContext } from './csrf'
 import { EditorHeader } from './EditorHeader'
 import { FormField } from './FormField'
 import { History } from './History'
-import { Preview } from './Preview'
+import { Preview, type Active } from './Preview'
 import { UnsavedContext } from './unsaved'
 import { kindOf, type Schema } from './schema'
 import { messageOf, usePage, type Load } from './usePage'
@@ -21,6 +21,11 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
   const [mobile, setMobile] = useState(false)
   const { guard } = useContext(UnsavedContext)
   const { page, content, changes, save, update, submit, discard } = usePage(current, csrf)
+  const [active, setActive] = useState<Active>(null)
+  const [hover, setHover] = useState<string | null>(null)
+
+  // Le repère repart de zéro à chaque page.
+  useEffect(() => { setActive(null); setHover(null) }, [current])
 
   useEffect(() => {
     getSite()
@@ -82,9 +87,14 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
                 {current === null ? <p className="panneau__aide">Aucune page à modifier.</p>
                   : page.state === 'loading' ? <Skeleton />
                   : page.state === 'error' ? <p role="alert" className="error panneau__aide">{page.message}</p>
-                  : <PageForm data={page.data} content={content} onChange={update} />}
+                  : <PageForm data={page.data} content={content} onChange={update} onActive={setActive} onHover={setHover} />}
               </aside>
-              {page.state === 'ok' && <Preview url={page.data.url} label={page.data.label} mobile={mobile} />}
+              {page.state === 'ok' && current && (
+                <Preview
+                  url={page.data.url} label={page.data.label} mobile={mobile} pageId={current}
+                  content={content} active={active} hover={hover} onPick={(path) => { setPane('modifier'); openField(path) }}
+                />
+              )}
             </div>
             <div className="bascule" role="group" aria-label="Affichage">
               <button type="button" aria-pressed={pane === 'modifier'} onClick={() => setPane('modifier')}>Modifier</button>
@@ -106,16 +116,41 @@ function Skeleton() {
   )
 }
 
-type FormProps = { data: PageData; content: unknown; onChange: (next: unknown) => void }
+type FormProps = {
+  data: PageData
+  content: unknown
+  onChange: (next: unknown) => void
+  onActive: (a: Active) => void
+  onHover: (path: string | null) => void
+}
+
+const fieldOf = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>('[data-path]') : null)
+const activeOf = (el: HTMLElement | null): Active =>
+  el?.dataset.path ? { path: el.dataset.path, label: el.querySelector('label')?.textContent?.trim() ?? '' } : null
+
+// Clic sur un texte du site : ouvre la section du champ, le fait défiler et y met le focus (ce qui pose le repère).
+function openField(path: string) {
+  const field = [...document.querySelectorAll<HTMLElement>('.panneau [data-path]')].find((e) => e.dataset.path === path)
+  if (!field) return
+  for (let d = field.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  field.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+  field.querySelector<HTMLElement>('input, textarea, select')?.focus({ preventScroll: true })
+}
 
 // Une section repliable par propriété de 1er niveau du schéma ; seule la 1ʳᵉ est ouverte au chargement.
-function PageForm({ data, content, onChange }: FormProps) {
+function PageForm({ data, content, onChange, onActive, onHover }: FormProps) {
   const values = (content ?? {}) as Record<string, unknown>
   const fields = kindOf(data.schema) === 'object' ? Object.entries(data.schema.properties ?? {}) : []
   const set = (key: string, v: unknown) => onChange({ ...values, [key]: v })
 
   return (
-    <form onSubmit={(e) => e.preventDefault()}>
+    <form
+      onSubmit={(e) => e.preventDefault()}
+      onFocus={(e) => onActive(activeOf(fieldOf(e.target)))}
+      onMouseOver={(e) => onHover(fieldOf(e.target)?.dataset.path ?? null)}
+      onMouseLeave={() => onHover(null)}
+    >
       <div className="panneau__tete">
         <h1>{data.label}</h1>
         {data.url && <a href={data.url} target="_blank" rel="noreferrer">Voir en ligne</a>}
@@ -138,7 +173,7 @@ function Section({ name, schema, value, open, onChange }: SectionProps) {
       <div className="section__champs">
         {schema.description && isObject && <p className="hint">{schema.description}</p>}
         {isObject
-          ? props.map(([k, sub]) => <FormField key={k} name={k} schema={sub} value={obj[k]} onChange={(v) => onChange({ ...obj, [k]: v })} />)
+          ? props.map(([k, sub]) => <FormField key={k} name={k} path={`${name}.${k}`} schema={sub} value={obj[k]} onChange={(v) => onChange({ ...obj, [k]: v })} />)
           : <FormField name={name} schema={schema} value={value} onChange={onChange} />}
       </div>
     </details>

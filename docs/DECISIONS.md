@@ -36,3 +36,9 @@ Dernière mise à jour : 3 décembre 2026.
 - Disposition façon éditeur de thème : en-tête fixe (page, état, Annuler, **Enregistrer** + Ctrl/Cmd+S, Menu), champs à gauche, vraie page du site à droite dans un `<iframe>` (maquette de Léa, `design/`).
 - L'aperçu n'affiche qu'une `url` complète http(s) du manifeste ; `sandbox="allow-scripts allow-same-origin"` (le site est sur un autre domaine que le panel).
 - Enregistrer porte sur la page ouverte ; « Informations générales » (`global`) s'ouvre depuis le Menu.
+
+## Aperçu live + repère (MAEL-443, 2026-12-19)
+- Le panel envoie le brouillon au site par `postMessage` (150 ms après la frappe) ; rien n'est écrit avant Enregistrer. Messages `cms:contenu` / `cms:actif` / `cms:survol` (panel → site), `cms:pret` / `cms:clic` (site → panel).
+- Les deux côtés vérifient l'origine exacte **et** la fenêtre émettrice ; aucun envoi vers `'*'` ; chemins limités à `[A-Za-z0-9_-]` séparés par des points.
+- Le site affiche le brouillon via React (texte échappé) ; repère dessiné par le pont en CSSOM (`adoptedStyleSheets`), compatible avec la CSP stricte du site.
+- Un clic sur un texte d'une autre page (ex. téléphone de `global` vu depuis l'accueil) est ignoré dans cette v1.
