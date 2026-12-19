@@ -1,118 +1,146 @@
-import { useContext, useEffect, useState } from 'react'
-import { getPage, getSite, savePage, type PageData, type Site } from './api'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { getSite, type PageData, type Site } from './api'
 import { CsrfContext } from './csrf'
+import { EditorHeader } from './EditorHeader'
 import { FormField } from './FormField'
+import { History } from './History'
+import { Preview } from './Preview'
 import { UnsavedContext } from './unsaved'
-import { kindOf } from './schema'
+import { kindOf, type Schema } from './schema'
+import { messageOf, usePage, type Load } from './usePage'
 
-type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; data: T }
+type Props = { csrf: string; email?: string; onLogout?: () => void }
+type View = 'edit' | 'history'
+type Pane = 'modifier' | 'apercu'
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Une erreur est survenue.')
-
-export function Editor({ csrf }: { csrf: string }) {
+export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) {
   const [site, setSite] = useState<Load<Site>>({ state: 'loading' })
   const [current, setCurrent] = useState<string | null>(null)
+  const [view, setView] = useState<View>('edit')
+  const [pane, setPane] = useState<Pane>('modifier')
+  const [mobile, setMobile] = useState(false)
   const { guard } = useContext(UnsavedContext)
+  const { page, content, changes, save, update, submit, discard } = usePage(current, csrf)
 
   useEffect(() => {
     getSite()
       .then((data) => {
         setSite({ state: 'ok', data })
-        setCurrent(data.pages[0]?.id ?? null)
+        setCurrent(data.pages.find((p) => p.id !== 'global')?.id ?? data.pages[0]?.id ?? null)
       })
       .catch((e) => setSite({ state: 'error', message: messageOf(e) }))
   }, [])
 
-  if (site.state === 'loading') return <p>Chargement…</p>
-  if (site.state === 'error') return <p role="alert" className="error">{site.message}</p>
+  // Ctrl/Cmd + S enregistre la page ouverte au lieu d'enregistrer la page web.
+  const submitRef = useRef(submit)
+  submitRef.current = submit
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        void submitRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  if (site.state === 'loading') return <main><p>Chargement…</p></main>
+  if (site.state === 'error') return <main><p role="alert" className="error">{site.message}</p></main>
+
+  const pages = site.data.pages
+  const home = pages.find((p) => p.id === 'accueil')?.url ?? pages.find((p) => p.url)?.url
+  const editing = view === 'edit' && page.state === 'ok'
+  const openPage = (id: string) => guard(() => { setView('edit'); setCurrent(id) })
 
   return (
     <CsrfContext.Provider value={csrf}>
-    <div className="editor">
-      <nav aria-label="Pages du site">
-        <ul>
-          {site.data.pages.map((p) => (
-            <li key={p.id}>
-              <button type="button" aria-current={p.id === current ? 'page' : undefined} onClick={() => p.id !== current && guard(() => setCurrent(p.id))}>
-                {p.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <section>{current ? <PageForm key={current} id={current} /> : <p>Aucune page à modifier.</p>}</section>
-    </div>
+      <div className="app">
+        <EditorHeader
+          pages={pages} current={view === 'edit' ? current : null} email={email} changes={changes} save={save}
+          canEdit={editing} siteUrl={home}
+          onPage={openPage} onSave={() => void submit()} onCancel={() => guard(discard)}
+          onHistory={() => guard(() => setView('history'))} onLogout={onLogout}
+        >
+          <div className="taille" role="group" aria-label="Taille de l’aperçu">
+            <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Ordinateur</button>
+            <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)}>Téléphone</button>
+          </div>
+        </EditorHeader>
+        {save.kind === 'error' && (
+          <div className="alerte" role="alert">
+            <p>{save.text}</p>
+            <button type="button" className="bouton" onClick={() => void submit()}>Réessayer</button>
+          </div>
+        )}
+        {view === 'history' ? (
+          <div className="corps corps--plein"><History /></div>
+        ) : (
+          <>
+            <div className="corps" data-vue={pane}>
+              <aside className="panneau" aria-label="Contenu de la page">
+                {current === null ? <p className="panneau__aide">Aucune page à modifier.</p>
+                  : page.state === 'loading' ? <Skeleton />
+                  : page.state === 'error' ? <p role="alert" className="error panneau__aide">{page.message}</p>
+                  : <PageForm data={page.data} content={content} onChange={update} />}
+              </aside>
+              {page.state === 'ok' && <Preview url={page.data.url} label={page.data.label} mobile={mobile} />}
+            </div>
+            <div className="bascule" role="group" aria-label="Affichage">
+              <button type="button" aria-pressed={pane === 'modifier'} onClick={() => setPane('modifier')}>Modifier</button>
+              <button type="button" aria-pressed={pane === 'apercu'} onClick={() => setPane('apercu')}>Aperçu</button>
+            </div>
+          </>
+        )}
+      </div>
     </CsrfContext.Provider>
   )
 }
 
-const TRANSMITTED = " L'erreur a été transmise à Maël par email, il s'en occupe au plus vite."
-
-function PageForm({ id }: { id: string }) {
-  const csrf = useContext(CsrfContext)
-  const { setDirty, guard } = useContext(UnsavedContext)
-  const [page, setPage] = useState<Load<PageData>>({ state: 'loading' })
-  const [content, setContent] = useState<unknown>(null)
-  const [reloads, setReloads] = useState(0)
-  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [edited, setEdited] = useState(false)
-
-  // Remonte l'état « modifié » à l'application ; remis à zéro quand la page se ferme.
-  useEffect(() => {
-    setDirty(edited)
-    return () => setDirty(false)
-  }, [edited, setDirty])
-
-  useEffect(() => {
-    getPage(id)
-      .then((data) => {
-        setPage({ state: 'ok', data })
-        setContent(data.content)
-      })
-      .catch((e) => setPage({ state: 'error', message: messageOf(e) }))
-  }, [id, reloads])
-
-  if (page.state === 'loading') return <p>Chargement…</p>
-  if (page.state === 'error') return <p role="alert" className="error">{page.message}</p>
-
-  async function save() {
-    setSaving(true)
-    setStatus(null)
-    try {
-      const res = await savePage(id, content, csrf)
-      setStatus({ kind: 'ok', text: res.message })
-      setEdited(false)
-    } catch (e) {
-      setStatus({ kind: 'error', text: messageOf(e) + TRANSMITTED })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  // Annuler : abandonne les modifications non enregistrées, aucune écriture.
-  function discard() {
-    setEdited(false)
-    setStatus(null)
-    setPage({ state: 'loading' })
-    setReloads((n) => n + 1)
-  }
-
-  const { label, url, schema } = page.data
-  const values = (content ?? {}) as Record<string, unknown>
-  const fields = kindOf(schema) === 'object' ? Object.entries(schema.properties ?? {}) : []
+function Skeleton() {
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <h2>{label}</h2>
-      {url && <a className="button" href={url} target="_blank" rel="noreferrer">Voir la page</a>}
-      {fields.map(([key, sub]) => (
-        <FormField key={key} name={key} schema={sub} value={values[key]} onChange={(v) => { setEdited(true); setContent({ ...values, [key]: v }) }} />
-      ))}
-      <div className="actions">
-        <button type="submit" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
-        <button type="button" onClick={() => (edited ? guard(discard) : discard())} disabled={saving}>Annuler</button>
+    <div className="squelette" aria-busy="true">
+      <p className="sr-only">Chargement…</p>
+      {Array.from({ length: 6 }, (_, i) => <div key={i} />)}
+    </div>
+  )
+}
+
+type FormProps = { data: PageData; content: unknown; onChange: (next: unknown) => void }
+
+// Une section repliable par propriété de 1er niveau du schéma ; seule la 1ʳᵉ est ouverte au chargement.
+function PageForm({ data, content, onChange }: FormProps) {
+  const values = (content ?? {}) as Record<string, unknown>
+  const fields = kindOf(data.schema) === 'object' ? Object.entries(data.schema.properties ?? {}) : []
+  const set = (key: string, v: unknown) => onChange({ ...values, [key]: v })
+
+  return (
+    <form onSubmit={(e) => e.preventDefault()}>
+      <div className="panneau__tete">
+        <h1>{data.label}</h1>
+        {data.url && <a href={data.url} target="_blank" rel="noreferrer">Voir en ligne</a>}
       </div>
-      {status && <p role={status.kind === 'error' ? 'alert' : 'status'} className={status.kind === 'error' ? 'error' : 'hint'}>{status.text}</p>}
+      <p className="panneau__aide">Modifiez un texte : le site à droite montre la page. Pensez à enregistrer.</p>
+      {fields.map(([key, sub], i) => <Section key={key} name={key} schema={sub} value={values[key]} open={i === 0} onChange={(v) => set(key, v)} />)}
     </form>
+  )
+}
+
+type SectionProps = { name: string; schema: Schema; value: unknown; open: boolean; onChange: (v: unknown) => void }
+
+function Section({ name, schema, value, open, onChange }: SectionProps) {
+  const isObject = kindOf(schema) === 'object' && schema['x-widget'] !== 'image'
+  const props = isObject ? Object.entries(schema.properties ?? {}) : []
+  const obj = (value ?? {}) as Record<string, unknown>
+  return (
+    <details className="section" open={open}>
+      <summary>{schema.title ?? name}{isObject && <span>{props.length} champ{props.length > 1 ? 's' : ''}</span>}</summary>
+      <div className="section__champs">
+        {schema.description && isObject && <p className="hint">{schema.description}</p>}
+        {isObject
+          ? props.map(([k, sub]) => <FormField key={k} name={k} schema={sub} value={obj[k]} onChange={(v) => onChange({ ...obj, [k]: v })} />)
+          : <FormField name={name} schema={schema} value={value} onChange={onChange} />}
+      </div>
+    </details>
   )
 }

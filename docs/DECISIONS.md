@@ -31,3 +31,8 @@ Dernière mise à jour : 3 décembre 2026.
 - Base des comptes (SQLite) hébergée sur le serveur Oracle de Maël.
 - Un dépôt GitHub privé par client. Le code du panel vit dans `CMS-Pannel`.
 - `Mayel-0/Demos` n'est jamais touché par le panel.
+
+## Éditeur v1 (MAEL-442, 2026-12-19)
+- Disposition façon éditeur de thème : en-tête fixe (page, état, Annuler, **Enregistrer** + Ctrl/Cmd+S, Menu), champs à gauche, vraie page du site à droite dans un `<iframe>` (maquette de Léa, `design/`).
+- L'aperçu n'affiche qu'une `url` complète http(s) du manifeste ; `sandbox="allow-scripts allow-same-origin"` (le site est sur un autre domaine que le panel).
+- Enregistrer porte sur la page ouverte ; « Informations générales » (`global`) s'ouvre depuis le Menu.

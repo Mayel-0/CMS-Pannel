@@ -19,7 +19,7 @@ export function EnrolStep({ onDone, onBack }: Props) {
     setError('')
     try {
       const pair = await generateKeyPair()
-      await enrol(email, token.trim(), pair.publicKey, pair.privateKey)
+      await enrol(email, token.trim(), pair.publicKey)
       setKeyUrl(URL.createObjectURL(new Blob([pair.privateKey], { type: 'application/x-pem-file' })))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Votre navigateur ne permet pas de créer la clé. Mettez-le à jour.')

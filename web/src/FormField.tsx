@@ -4,7 +4,8 @@ import { kindOf, type Schema } from './schema'
 
 type Props = { name: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }
 
-const LONG_TEXT = 200
+const NEAR_LIMIT = 0.9 // compteur en ambre à 90 %
+const LONG_TEXT = 60 // au-delà, zone multiligne : les titres longs se lisent mieux sur 2 lignes (décision Maël 2026-12-19)
 
 export function FormField({ name, schema, value, onChange }: Props) {
   const kind = kindOf(schema)
@@ -18,13 +19,13 @@ export function FormField({ name, schema, value, onChange }: Props) {
 function ObjectBlock({ label, schema, value, onChange }: Omit<Props, 'name'> & { label: string }) {
   const obj = (value ?? {}) as Record<string, unknown>
   return (
-    <details open>
-      <summary>{label}</summary>
+    <fieldset className="groupe">
+      <legend>{label}</legend>
       {schema.description && <p className="hint">{schema.description}</p>}
       {Object.entries(schema.properties ?? {}).map(([key, sub]) => (
         <FormField key={key} name={key} schema={sub} value={obj[key]} onChange={(v) => onChange({ ...obj, [key]: v })} />
       ))}
-    </details>
+    </fieldset>
   )
 }
 
@@ -123,12 +124,12 @@ function Leaf({ label, kind, schema, value, onChange }: LeafProps) {
 
   const text = typeof value === 'string' ? value : ''
   const counter = schema.maxLength ? (
-    <p className="hint" aria-live="polite">{text.length} / {schema.maxLength} caractères</p>
+    <p className={`hint champ__compteur${text.length >= schema.maxLength * NEAR_LIMIT ? ' is-presque' : ''}`} aria-live="polite">{text.length} / {schema.maxLength} caractères</p>
   ) : undefined
   const common = { id, value: text, maxLength: schema.maxLength, 'aria-describedby': describedBy }
   const longText = schema['x-widget'] === 'textarea' || (schema.maxLength ?? 0) > LONG_TEXT
   if (longText) {
-    return wrap(<textarea {...common} rows={5} onChange={(e) => onChange(e.target.value)} />, counter)
+    return wrap(<textarea {...common} rows={3} onChange={(e) => onChange(e.target.value)} />, counter)
   }
   return wrap(<input {...common} type={inputType(schema)} onChange={(e) => onChange(e.target.value)} />, counter)
 }

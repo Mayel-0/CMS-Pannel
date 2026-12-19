@@ -1,0 +1,76 @@
+import { useCallback, useContext, useEffect, useState } from 'react'
+import { getPage, savePage, type PageData } from './api'
+import { UnsavedContext } from './unsaved'
+
+export type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; data: T }
+export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'ok'; at: Date } | { kind: 'error'; text: string }
+
+export const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Une erreur est survenue.')
+
+const TRANSMITTED = " L'erreur a été transmise à Maël par email, il s'en occupe au plus vite."
+
+// Nombre de champs (feuilles) qui diffèrent : c'est ce que voit le client, pas le nombre de frappes.
+export function countChanges(a: unknown, b: unknown): number {
+  if (a === b) return 0
+  const isObj = (v: unknown) => typeof v === 'object' && v !== null
+  if (!isObj(a) || !isObj(b) || Array.isArray(a) !== Array.isArray(b)) return 1
+  const ra = a as Record<string, unknown>
+  const rb = b as Record<string, unknown>
+  const keys = new Set([...Object.keys(ra), ...Object.keys(rb)])
+  return [...keys].reduce((n, k) => n + countChanges(ra[k], rb[k]), 0)
+}
+
+// État d'une page ouverte : chargement, brouillon, enregistrement, annulation.
+export function usePage(id: string | null, csrf: string) {
+  const { setDirty } = useContext(UnsavedContext)
+  const [page, setPage] = useState<Load<PageData>>({ state: 'loading' })
+  const [content, setContent] = useState<unknown>(null)
+  const [reloads, setReloads] = useState(0)
+  const [save, setSave] = useState<SaveState>({ kind: 'idle' })
+
+  const original = page.state === 'ok' ? page.data.content : null
+  const changes = page.state === 'ok' ? countChanges(original, content) : 0
+
+  // Remonte l'état « modifié » à l'application ; remis à zéro quand la page se ferme.
+  useEffect(() => {
+    setDirty(changes > 0)
+    return () => setDirty(false)
+  }, [changes, setDirty])
+
+  useEffect(() => {
+    if (!id) return
+    let alive = true
+    setPage({ state: 'loading' })
+    setSave({ kind: 'idle' })
+    getPage(id)
+      .then((data) => {
+        if (!alive) return
+        setPage({ state: 'ok', data })
+        setContent(data.content)
+      })
+      .catch((e) => alive && setPage({ state: 'error', message: messageOf(e) }))
+    return () => { alive = false }
+  }, [id, reloads])
+
+  const update = useCallback((next: unknown) => {
+    setContent(next)
+    setSave((s) => (s.kind === 'error' ? { kind: 'idle' } : s))
+  }, [])
+
+  async function submit() {
+    if (!id || page.state !== 'ok' || save.kind === 'saving') return
+    setSave({ kind: 'saving' })
+    try {
+      await savePage(id, content, csrf)
+      setPage({ state: 'ok', data: { ...page.data, content } })
+      setSave({ kind: 'ok', at: new Date() })
+    } catch (e) {
+      setSave({ kind: 'error', text: messageOf(e) + TRANSMITTED })
+    }
+  }
+
+  // Annuler : abandonne les modifications non enregistrées, aucune écriture.
+  const discard = () => setReloads((n) => n + 1)
+
+  return { page, content, changes, save, update, submit, discard }
+}

@@ -21,12 +21,16 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const edit = async () => userEvent.type(await screen.findByLabelText('Titre'), '!')
+const openHistory = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Historique' }))
+}
 
 describe('avertissement avant perte de données', () => {
   it('aucun message si rien n’a été modifié', async () => {
     render(<App />)
     await screen.findByLabelText('Titre')
-    await userEvent.click(screen.getByRole('button', { name: 'Historique' }))
+    await openHistory()
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(await screen.findByRole('heading', { name: 'Historique' })).toBeTruthy()
   })
@@ -34,9 +38,9 @@ describe('avertissement avant perte de données', () => {
   it('page modifiée : message, Annuler reste sur la page', async () => {
     render(<App />)
     await edit()
-    await userEvent.click(screen.getByRole('button', { name: 'Contact' }))
+    await userEvent.selectOptions(screen.getByLabelText('Page'), 'Contact')
     expect(screen.getByRole('alertdialog').textContent).toMatch(/perdues/)
-    await userEvent.click(screen.getByRole('button', { name: /Annuler, rester/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Rester sur la page' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect((screen.getByLabelText('Titre') as HTMLInputElement).value).toBe('Bonjour!')
   })
@@ -44,13 +48,22 @@ describe('avertissement avant perte de données', () => {
   it('Continuer abandonne les modifications et change de page', async () => {
     render(<App />)
     await edit()
-    await userEvent.click(screen.getByRole('button', { name: 'Historique' }))
-    await userEvent.click(screen.getByRole('button', { name: /Continuer/ }))
+    await openHistory()
+    await userEvent.click(screen.getByRole('button', { name: 'Quitter sans enregistrer' }))
     expect(await screen.findByRole('heading', { name: 'Historique' })).toBeTruthy()
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it('le bouton Annuler du formulaire prévient aussi', async () => {
+  it('Échap dans le message : on reste sur la page', async () => {
+    render(<App />)
+    await edit()
+    await userEvent.selectOptions(screen.getByLabelText('Page'), 'Contact')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByLabelText('Titre')).toHaveValue('Bonjour!')
+  })
+
+  it('le bouton Annuler de l’en-tête prévient aussi', async () => {
     render(<App />)
     await edit()
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))

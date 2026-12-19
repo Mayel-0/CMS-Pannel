@@ -48,8 +48,8 @@ export async function currentSession(): Promise<Session | null> {
   }
 }
 
-export const enrol = (email: string, token: string, publicKey: string, privateKey: string) =>
-  post<{ message: string }>('/api/enrol', { email, token, publicKey, privateKey })
+export const enrol = (email: string, token: string, publicKey: string) =>
+  post<{ message: string }>('/api/enrol', { email, token, publicKey })
 
 async function get<T>(path: string): Promise<T> {
   let res: Response

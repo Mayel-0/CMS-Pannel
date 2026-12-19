@@ -3,7 +3,6 @@ import { currentSession, logout, type Session } from './api'
 import { CodeStep } from './CodeStep'
 import { Editor } from './Editor'
 import { EnrolStep } from './EnrolStep'
-import { History } from './History'
 import { LeaveWarning } from './LeaveWarning'
 import { UnsavedContext } from './unsaved'
 import { ed25519Supported } from './crypto'
@@ -17,7 +16,6 @@ export function App() {
   const [supported, setSupported] = useState(true)
   const [dirty, setDirty] = useState(false)
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
-  const [view, setView] = useState<'edit' | 'history'>('edit')
 
   useEffect(() => {
     ed25519Supported().then(setSupported)
@@ -58,15 +56,7 @@ export function App() {
   if (session) {
     return (
       <UnsavedContext.Provider value={unsaved}>
-        <header className="bar">
-          <span>{session.email}</span>
-          <nav aria-label="Navigation">
-            <button type="button" className="link" aria-current={view === 'edit' ? 'page' : undefined} onClick={() => unsaved.guard(() => setView('edit'))}>Pages</button>
-            <button type="button" className="link" aria-current={view === 'history' ? 'page' : undefined} onClick={() => unsaved.guard(() => setView('history'))}>Historique</button>
-          </nav>
-          <button type="button" className="link" onClick={() => unsaved.guard(() => void leave())}>Se déconnecter</button>
-        </header>
-        {view === 'history' ? <History /> : <Editor csrf={session.csrf} />}
+        <Editor csrf={session.csrf} email={session.email} onLogout={() => unsaved.guard(() => void leave())} />
         {pendingAction && <LeaveWarning onContinue={continueAnyway} onCancel={() => setPendingAction(null)} />}
       </UnsavedContext.Provider>
     )

@@ -31,9 +31,11 @@ Libellés en français, `maxLength`, textes d'aide, 6 à 8 champs visibles par b
 
 ## 7. Déclarer le site dans le panel
 Ajouter l'entrée dans `sites.yaml` (id, dossier, domaine, dépôt). Créer le compte à la main.
+Dans `content/manifest.json`, donner à chaque page son `url` **complète** (`https://domaine/…`) : c'est la page affichée en aperçu dans l'éditeur. Une page sans page à elle pointe vers sa section (`https://domaine/#carte`). Une adresse relative n'affiche pas d'aperçu.
 
 ## 8. Nginx
 `index.html` et `/content/*.json` : « toujours revérifier ». Les fichiers Vite à empreinte restent en cache long.
+Aperçu dans l'éditeur : sur le site, `frame-ancestors https://edit.mael-llado.com` (pas de `X-Frame-Options: DENY`) ; sur le panel, ajouter le domaine exact du site à `frame-src`. Jamais de joker.
 
 ## 9. Évolutions
 Nouveau champ : l'ajouter au schéma et à la valeur par défaut du site. Renommage : migration + `schemaVersion`.

@@ -21,6 +21,8 @@ func TestNginxExampleKeepsHardening(t *testing.T) {
 		"X-Content-Type-Options",
 		"X-Frame-Options",
 		"Content-Security-Policy",
+		"frame-ancestors 'none'",
+		"frame-src https://",
 		"Referrer-Policy",
 		"limit_req zone=cms_login",
 		"(login|enrol)",

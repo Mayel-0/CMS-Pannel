@@ -28,6 +28,11 @@ describe('FormField', () => {
     expect(screen.getByText('3 / 10 caractères')).toBeInTheDocument()
   })
 
+  it('texte de plus de 60 caractères max : zone de texte', () => {
+    render(<Harness schema={{ type: 'string', title: 'Accroche', maxLength: 90 }} initial="" />)
+    expect(screen.getByLabelText('Accroche').tagName).toBe('TEXTAREA')
+  })
+
   it('texte long : zone de texte', () => {
     render(<Harness schema={{ type: 'string', title: 'Texte', 'x-widget': 'textarea' }} initial="" />)
     expect(screen.getByLabelText('Texte').tagName).toBe('TEXTAREA')
@@ -86,7 +91,7 @@ describe('FormField', () => {
 })
 
 describe('Editor', () => {
-  it('liste seulement les pages du manifeste, génère le formulaire et lie « Voir la page »', async () => {
+  it('liste seulement les pages du manifeste, génère le formulaire et lie « Voir en ligne »', async () => {
     const pages: Record<string, unknown> = {
       '/api/site': { pages: [{ id: 'accueil', label: 'Accueil', url: '/' }] },
       '/api/pages/accueil': {
@@ -98,8 +103,10 @@ describe('Editor', () => {
     vi.stubGlobal('fetch', vi.fn((u: string) => Promise.resolve(new Response(JSON.stringify(pages[u]), { status: pages[u] ? 200 : 404 }))))
     render(<Editor csrf="tok" />)
     expect(await screen.findByLabelText('Titre d’accueil')).toHaveValue('Bonjour')
-    expect(screen.getAllByRole('button', { name: /Accueil/ })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Voir la page' })).toHaveAttribute('href', '/')
+    expect(screen.getAllByRole('option', { name: 'Accueil' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Voir en ligne' })).toHaveAttribute('href', '/')
+    expect(screen.getByText(/Aperçu indisponible/)).toBeInTheDocument() // adresse relative : pas de cadre
+    expect(screen.getByText('Bandeau').closest('details')).toHaveAttribute('open') // 1re section ouverte
     await waitFor(() => expect(screen.queryByText('Chargement…')).toBeNull())
   })
 })

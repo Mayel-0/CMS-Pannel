@@ -50,7 +50,7 @@ describe('enregistrement par page', () => {
         ? new Response(JSON.stringify({ message: 'Le contenu n’est pas valide.' }), { status: 422 })
         : reads(url)
     render(<Editor csrf="tok" />)
-    await screen.findByLabelText('Titre')
+    await userEvent.type(await screen.findByLabelText('Titre'), '!')
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Le contenu n’est pas valide.')
