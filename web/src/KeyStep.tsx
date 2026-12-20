@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError, requestChallenge, sendSignature } from './api'
 import { importPrivateKey, KeyError, signChallenge } from './crypto'
+import { Icone } from './icones'
 
 function readText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -44,22 +45,28 @@ export function KeyStep({ onDone, onFirstLogin }: Props) {
   return (
     <form onSubmit={submit} noValidate>
       <h1>Connexion</h1>
-      <p>Étape 1 sur 2 : votre adresse email et votre fichier de clé.</p>
-      <label htmlFor={emailId}>Adresse email</label>
-      <input
-        id={emailId}
-        type="email"
-        autoComplete="username"
-        required
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-      />
-      <label htmlFor={fileId}>Fichier de clé (.pem)</label>
-      <input id={fileId} type="file" accept=".pem" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-      <p className="hint">Ce fichier reste sur votre ordinateur, il n’est jamais envoyé.</p>
-      {error && <p role="alert" className="error">{error}</p>}
-      <button type="submit" disabled={busy || !email}>{busy ? 'Vérification…' : 'Continuer'}</button>
-      <button type="button" className="link" onClick={onFirstLogin}>Première connexion ?</button>
+      <p className="etapes">Étape 1 sur 2 : votre email et votre fichier de clé.</p>
+      <div className="champ">
+        <label htmlFor={emailId}>Adresse email</label>
+        <input
+          id={emailId}
+          type="email"
+          autoComplete="username"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </div>
+      <div className="champ">
+        <label htmlFor={fileId}>Fichier de clé (.pem)</label>
+        <div className="fichier">
+          <input id={fileId} type="file" accept=".pem" aria-describedby={`${fileId}-aide`} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </div>
+        <p className="champ__aide" id={`${fileId}-aide`}>Ce fichier reste sur votre ordinateur. Il n’est jamais envoyé.</p>
+      </div>
+      {error && <p role="alert" className="erreur-champ"><Icone nom="alerte" />{error}</p>}
+      <button type="submit" className="enregistrer bouton-large" disabled={busy || !email}>{busy ? 'Vérification…' : 'Continuer'}</button>
+      <button type="button" className="retour" onClick={onFirstLogin}>Première connexion ?</button>
     </form>
   )
 }

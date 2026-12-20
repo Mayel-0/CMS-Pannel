@@ -21,13 +21,13 @@ export function History() {
       .catch(() => setState({ name: 'error' }))
   }, [])
 
-  if (state.name === 'loading') return <main><p>Chargement…</p></main>
-  if (state.name === 'error') return <main><p role="alert" className="error">{LOAD_ERROR}</p></main>
-  if (state.entries.length === 0) return <main><h1>Historique</h1><p>Aucune modification enregistrée pour le moment.</p></main>
+  if (state.name === 'loading') return <main className="versions"><p>Chargement…</p></main>
+  if (state.name === 'error') return <main className="versions"><p role="alert" className="erreur-champ">{LOAD_ERROR}</p></main>
+  if (state.entries.length === 0) return <main className="versions"><h1>Versions enregistrées</h1><p>Aucune modification enregistrée pour le moment.</p></main>
 
   return (
-    <main>
-      <h1>Historique</h1>
+    <main className="versions">
+      <h1>Versions enregistrées</h1>
       <table>
         <thead>
           <tr><th scope="col">Date</th><th scope="col">Page</th><th scope="col">Auteur</th></tr>

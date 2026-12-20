@@ -54,7 +54,9 @@ describe('enregistrement par page', () => {
     await userEvent.type(await field('Titre', 'Titre'), '!')
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     const alert = await screen.findByRole('alert')
-    expect(alert.querySelector('p')).toHaveTextContent(/^Le contenu n’est pas valide\.$/)
+    expect(alert).toHaveTextContent('Pas encore en ligne')
+    expect(alert).toHaveTextContent('rien n’est perdu')
+    expect((alert.textContent ?? '').split('Le contenu n’est pas valide.').length - 1).toBe(1)
   })
 
   it('échec transmis à Maël : la phrase n’apparaît qu’une fois', async () => {
@@ -73,7 +75,8 @@ describe('Annuler', () => {
   it('rétablit les données actuelles sans aucune écriture', async () => {
     render(<Editor csrf="tok" />)
     await userEvent.type(await field('Titre', 'Titre'), 'xyz')
-    await userEvent.click(screen.getByRole('button', { name: 'Tout annuler' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tout annuler depuis le dernier enregistrement' }))
     // La section reste ouverte après le rechargement de la page.
     expect(await screen.findByLabelText('Titre', { selector: 'input' })).toHaveValue('Bonjour')
     expect(writes()).toHaveLength(0)
@@ -88,7 +91,7 @@ describe('widget image', () => {
       url === '/api/uploads' ? new Response(JSON.stringify({ path: 'uploads/new.jpg' }), { status: 201 }) : reads(url)
     render(<Editor csrf="tok" />)
     await userEvent.upload(await field('Photo', 'Photo'), file)
-    expect(await screen.findByAltText('Aperçu : Photo')).toBeInTheDocument()
+    expect(await screen.findByAltText('Nouvelle image : Photo')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect(JSON.parse(writes().at(-1)!.init?.body as string).photo).toBe('uploads/new.jpg')
   })

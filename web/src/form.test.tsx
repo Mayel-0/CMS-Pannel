@@ -21,12 +21,17 @@ function Harness({ schema, initial }: { schema: Schema; initial?: unknown }) {
 const out = () => JSON.parse(screen.getByTestId('out').textContent || 'null')
 
 describe('FormField', () => {
-  it('texte : saisie et compteur de caractères', async () => {
-    render(<Harness schema={{ type: 'string', title: 'Titre', maxLength: 10 }} initial="ab" />)
-    expect(screen.getByText('2 / 10 caractères')).toBeInTheDocument()
-    await userEvent.type(screen.getByLabelText('Titre'), 'c')
-    expect(out()).toBe('abc')
-    expect(screen.getByText('3 / 10 caractères')).toBeInTheDocument()
+  it('texte : le compteur n’apparaît qu’à 80 % de la limite, relié au champ', async () => {
+    render(<Harness schema={{ type: 'string', title: 'Titre', maxLength: 10 }} initial="abcdefg" />)
+    const input = screen.getByLabelText('Titre')
+    expect(screen.queryByText(/Encore/)).toBeNull()
+    await userEvent.type(input, 'h')
+    expect(out()).toBe('abcdefgh')
+    const counter = screen.getByText('Encore 2 caractères')
+    expect(counter).toHaveAttribute('aria-live', 'polite')
+    expect(input.getAttribute('aria-describedby')).toContain(counter.id)
+    await userEvent.type(input, 'ij')
+    expect(screen.getByText('Limite atteinte')).toBeInTheDocument()
   })
 
   it('texte de plus de 60 caractères max : zone de texte', () => {
@@ -122,9 +127,9 @@ describe('Editor', () => {
     }
     vi.stubGlobal('fetch', vi.fn((u: string) => Promise.resolve(new Response(JSON.stringify(pages[u]), { status: pages[u] ? 200 : 404 }))))
     render(<Editor csrf="tok" />)
-    expect(await screen.findByRole('button', { name: 'Bandeau 1 champ' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Bandeau' })).toBeInTheDocument()
     expect(screen.getAllByRole('option', { name: 'Accueil' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Voir en ligne' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Voir cette page en ligne (nouvel onglet)' })).toHaveAttribute('href', '/')
     expect(screen.getByText(/Aperçu indisponible/)).toBeInTheDocument() // adresse relative : pas de cadre
     expect(await field('Bandeau', 'Titre d’accueil')).toHaveValue('Bonjour')
     await waitFor(() => expect(screen.queryByText('Chargement…')).toBeNull())

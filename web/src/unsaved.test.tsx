@@ -24,7 +24,7 @@ afterEach(() => vi.unstubAllGlobals())
 const edit = async () => userEvent.type(await field('Titre', 'Titre'), '!')
 const openHistory = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Historique' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Versions enregistrées' }))
 }
 
 describe('avertissement avant perte de données', () => {
@@ -33,7 +33,7 @@ describe('avertissement avant perte de données', () => {
     await field('Titre', 'Titre')
     await openHistory()
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(await screen.findByRole('heading', { name: 'Historique' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Versions enregistrées' })).toBeTruthy()
   })
 
   it('page modifiée : message, Annuler reste sur la page', async () => {
@@ -50,8 +50,8 @@ describe('avertissement avant perte de données', () => {
     render(<App />)
     await edit()
     await openHistory()
-    await userEvent.click(screen.getByRole('button', { name: 'Quitter sans enregistrer' }))
-    expect(await screen.findByRole('heading', { name: 'Historique' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Partir sans enregistrer' }))
+    expect(await screen.findByRole('heading', { name: 'Versions enregistrées' })).toBeTruthy()
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
@@ -64,10 +64,11 @@ describe('avertissement avant perte de données', () => {
     expect(screen.getByLabelText('Titre', { selector: 'input' })).toHaveValue('Bonjour!')
   })
 
-  it('le bouton Annuler de l’en-tête prévient aussi', async () => {
+  it('Tout annuler (dans Menu) prévient aussi', async () => {
     render(<App />)
     await edit()
-    await userEvent.click(screen.getByRole('button', { name: 'Tout annuler' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tout annuler depuis le dernier enregistrement' }))
     expect(screen.getByRole('alertdialog')).toBeTruthy()
   })
 })

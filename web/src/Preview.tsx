@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { Icone } from './icones'
 
 const DRAFT_DELAY = 150 // ms : le site suit la frappe sans se redessiner à chaque touche
 const DESKTOP_WIDTH = 1280 // px : en mode Ordinateur, un cadre plus étroit affiche la version ordinateur réduite
@@ -38,8 +39,8 @@ type SizeProps = { mobile: boolean; onChange: (mobile: boolean) => void }
 export function SizeToggle({ mobile, onChange }: SizeProps) {
   return (
     <div className="taille" role="group" aria-label="Taille de l’aperçu">
-      <button type="button" aria-pressed={!mobile} onClick={() => onChange(false)}>Ordinateur</button>
-      <button type="button" aria-pressed={mobile} onClick={() => onChange(true)}>Mobile</button>
+      <button type="button" aria-pressed={!mobile} onClick={() => onChange(false)}><Icone nom="ordi" />Ordinateur</button>
+      <button type="button" aria-pressed={mobile} onClick={() => onChange(true)}><Icone nom="mobile" />Mobile</button>
     </div>
   )
 }

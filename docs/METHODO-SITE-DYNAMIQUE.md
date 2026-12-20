@@ -25,6 +25,20 @@ uploads/
 Libellés en français, `maxLength`, textes d'aide, 6 à 8 champs visibles par bloc. Widgets via `x-widget` (ex. `image`).
 Chaque propriété de 1er niveau devient une section de l'éditeur : lui donner un `title` parlant (« Haut de page »). Pour un `enum`, `x-enumLabels` donne le texte affiché au client (`{ "infos": "Horaires et accès" }`) ; la valeur enregistrée ne change pas. Dans une liste d'objets, le 1er texte rempli nomme l'élément (« Supprimer « La carte » ») : mettre ce champ en premier.
 
+**Marqueurs d'affichage (v1.2 « Établi », MAEL-452).** Ils ne changent ni le JSON enregistré ni la validation (le panel ignore tous les mots-clés `x-…` en validant). Règles complètes : `design/v1.2/regles-affichage.md`.
+
+| Marqueur | Où | Effet | Exemple |
+|---|---|---|---|
+| `title`, `description` | propriété de 1er niveau | nom de la partie et phrase d'aide (≤ 50 caractères, une phrase) sur son étiquette | `"title": "Haut de page", "description": "Le grand titre, la photo, l'accroche."` |
+| `x-icone` | propriété de 1er niveau | icône de la partie : `vitrine`, `carte`, `midi`, `rouleau`, `tasse`, `horaires`, `panneau`, `etiquette`. Autre valeur ou absent : `etiquette` | `"x-icone": "tasse"` |
+| `x-niveau` | n'importe quel champ | `"plus"` : replié sous « Plus de réglages » en bas de la section (au 1er niveau : partie repliée sous la liste) ; `"essentiel"` : toujours affiché | `"alt": { …, "x-niveau": "plus" }` |
+| `x-si` | champ d'un objet | n'apparaît que si la **clé sœur** est remplie (texte non vide, case cochée, nombre, liste non vide). Valeur masquée, jamais effacée | `"libelle": { …, "x-si": "lien" }` |
+| `x-ajouter` | champ ou liste | champ vide : remplacé par un bouton « Ajouter … » qui l'affiche et y met le focus ; liste : texte du bouton d'ajout et de la liste vide | `"x-ajouter": "Ajouter la carte en PDF"` |
+
+Sans marqueur, l'éditeur reste utilisable : tout est affiché, sauf les clés `alt`, `seo` et `libelles`, repliées par défaut ; une description `alt` vide alors que la `photo` voisine est remplie (ou le champ visé par `x-si`) affiche « 1 à compléter » sur le pli. Le compteur de caractères n'apparaît qu'à 80 % de `maxLength`.
+Limites : `x-si` ne regarde que les clés sœurs (pas un champ d'une autre section) ; une partie = une propriété de 1er niveau (pour regrouper plusieurs clés dans une même partie, il faut un objet dans le JSON).
+Exemple complet : schémas de Croustill' Pizza (`content/schema/accueil.schema.json`, `global.schema.json`, `pizzas.schema.json`).
+
 ## 6. Brancher le site
 - Le site fait `fetch('/content/<page>.json')` au chargement.
 - Toujours prévoir une **valeur par défaut** si un champ manque.

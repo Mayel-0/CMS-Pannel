@@ -1,21 +1,24 @@
-import { useContext, useEffect, useId, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { uploadImage } from './api'
 import { CsrfContext } from './csrf'
+import { Icone } from './icones'
 import type { Schema } from './schema'
 
 const MAX_BYTES = 5 << 20 // même limite que le serveur (5 Mo)
 const TOO_BIG = "L'image est trop lourde (5 Mo maximum). Choisissez-en une plus légère."
 
-type Props = { label: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }
+type Props = { label: string; path?: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }
 
-export function ImageField({ label, schema, value, onChange }: Props) {
+export function ImageField({ label, path, schema, value, onChange }: Props) {
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
   const csrf = useContext(CsrfContext)
   const [preview, setPreview] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const current = typeof value === 'string' ? value : ''
   const stored = current.startsWith('uploads/') ? `/api/${current}` : null
+  const src = preview ?? stored
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
@@ -25,9 +28,9 @@ export function ImageField({ label, schema, value, onChange }: Props) {
     if (file.size > MAX_BYTES) return setError(TOO_BIG)
     setBusy(true)
     try {
-      const { path } = await uploadImage(file, csrf)
+      const { path: uploaded } = await uploadImage(file, csrf)
       setPreview(URL.createObjectURL(file))
-      onChange(path)
+      onChange(uploaded)
     } catch (e) {
       setError(e instanceof Error ? e.message : "L'image n'a pas pu être envoyée.")
     } finally {
@@ -35,15 +38,24 @@ export function ImageField({ label, schema, value, onChange }: Props) {
     }
   }
 
+  // Le vrai sélecteur de fichier reste dans la page (étiqueté par le libellé), le bouton visible l'ouvre.
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {preview && <img src={preview} alt={`Aperçu : ${label}`} className="preview" />}
-      {stored && !preview && <img src={stored} alt={`Image actuelle : ${label}`} className="preview" />}
-      <input id={id} type="file" accept="image/jpeg,image/png" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
-      {schema.description && <p className="hint">{schema.description}</p>}
-      {busy && <p className="hint" role="status">Envoi de l'image…</p>}
-      {error && <p role="alert" className="error">{error}</p>}
+    <div className="champ" data-path={path}>
+      <label htmlFor={id} id={`${id}-libelle`} className="champ__libelle">{label}</label>
+      <div className="photo">
+        {src ? <img src={src} alt={`${preview ? 'Nouvelle image' : 'Image actuelle'} : ${label}`} /> : <span className="photo__vide"><Icone nom="photo" /></span>}
+        <div>
+          {current && <p className="photo__nom">{current.split('/').pop()}</p>}
+          <button type="button" className="bouton-clair" aria-describedby={`${id}-libelle`} disabled={busy} onClick={() => input.current?.click()}>
+            <Icone nom="photo" />{current ? 'Changer la photo' : 'Ajouter une photo'}
+          </button>
+        </div>
+      </div>
+      <input ref={input} id={id} className="sr-only" tabIndex={-1} type="file" accept="image/jpeg,image/png" disabled={busy}
+        onChange={(e) => void pick(e.target.files?.[0])} />
+      {schema.description && <p className="champ__aide">{schema.description}</p>}
+      {busy && <p className="champ__aide" role="status">Envoi de l'image…</p>}
+      {error && <p role="alert" className="erreur-champ"><Icone nom="alerte" />{error}</p>}
     </div>
   )
 }

@@ -1,29 +1,58 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { getSite, type PageData, type Site } from './api'
 import { CsrfContext } from './csrf'
-import { EditorHeader } from './EditorHeader'
-import { Fields, FormField } from './FormField'
+import { EditorHeader, GLOBAL_LABEL, GLOBAL_PAGE, SaveButton, SaveStatus, UndoRedo } from './EditorHeader'
+import { Fields, FormField, MoreSettings, SectionIcon } from './FormField'
 import { History } from './History'
+import { Icone, iconeDeSection } from './icones'
 import { Preview, SizeToggle, type Active } from './Preview'
 import { UnsavedContext } from './unsaved'
-import { kindOf, type Schema } from './schema'
-import { messageOf, usePage, type Load } from './usePage'
+import { isPlus, kindOf, type Schema } from './schema'
+import { messageOf, usePage, type Load, type SaveState } from './usePage'
 
 type Props = { csrf: string; email?: string; onLogout?: () => void }
 type View = 'edit' | 'history'
 type Pane = 'modifier' | 'apercu'
 
 const NARROW = '(max-width: 899px)'
+const TOAST_MS = 4000 // le toast « C'est en ligne » reste 4 s
+
+// Écran étroit, suivi pendant le redimensionnement (même seuil que le CSS ; absent de jsdom : écran large).
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia?.(NARROW).matches ?? false)
+  useEffect(() => {
+    const mq = window.matchMedia?.(NARROW)
+    if (!mq) return
+    const on = () => setNarrow(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return narrow
+}
+
+// Toast de succès : affiché à chaque enregistrement réussi, puis retiré.
+function useToast(save: SaveState) {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (save.kind !== 'ok') return
+    setShown(true)
+    const t = setTimeout(() => setShown(false), TOAST_MS)
+    return () => clearTimeout(t)
+  }, [save])
+  return shown
+}
 
 export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) {
   const [site, setSite] = useState<Load<Site>>({ state: 'loading' })
   const [current, setCurrent] = useState<string | null>(null)
   const [view, setView] = useState<View>('edit')
   const [pane, setPane] = useState<Pane>('modifier')
-  // Écran étroit (même seuil que le CSS) : l'aperçu démarre en mobile, la version ordinateur reste à un clic.
-  const [mobile, setMobile] = useState(() => window.matchMedia?.(NARROW).matches ?? false)
+  const narrow = useNarrow()
+  // Écran étroit : l'aperçu démarre en mobile, la version ordinateur reste à un clic.
+  const [mobile, setMobile] = useState(narrow)
   const { guard } = useContext(UnsavedContext)
   const { page, content, changes, save, update, submit, discard, undo, redo, canUndo, canRedo } = usePage(current, csrf)
+  const toast = useToast(save)
   const [active, setActive] = useState<Active>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [section, setSection] = useState<string | null>(null)
@@ -42,7 +71,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
     getSite()
       .then((data) => {
         setSite({ state: 'ok', data })
-        setCurrent(data.pages.find((p) => p.id !== 'global')?.id ?? data.pages[0]?.id ?? null)
+        setCurrent(data.pages.find((p) => p.id !== GLOBAL_PAGE)?.id ?? data.pages[0]?.id ?? null)
       })
       .catch((e) => setSite({ state: 'error', message: messageOf(e) }))
   }, [])
@@ -61,10 +90,11 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (site.state === 'loading') return <main><p>Chargement…</p></main>
-  if (site.state === 'error') return <main><p role="alert" className="error">{site.message}</p></main>
+  if (site.state === 'loading') return <main className="attente"><p>Chargement…</p></main>
+  if (site.state === 'error') return <main className="attente"><p role="alert" className="erreur-champ">{site.message}</p></main>
 
   const pages = site.data.pages
+  const hasGlobal = pages.some((p) => p.id === GLOBAL_PAGE)
   const home = pages.find((p) => p.id === 'accueil')?.url ?? pages.find((p) => p.url)?.url
   const editing = view === 'edit' && page.state === 'ok'
   const openPage = (id: string) => guard(() => { setView('edit'); setCurrent(id) })
@@ -72,48 +102,73 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
   const openSection = (key: string | null) => { setSection(key); setActive(key ? { path: key, label: '' } : null) }
   const pick = (path: string) => { setPane('modifier'); setSection(path.split('.')[0]); setPending(path) }
   const size = <SizeToggle mobile={mobile} onChange={setMobile} />
+  const history = { canUndo: editing && canUndo, canRedo: editing && canRedo, onUndo: undo, onRedo: redo }
+  const pageLabel = current === GLOBAL_PAGE ? GLOBAL_LABEL : page.state === 'ok' ? page.data.label : ''
 
   return (
     <CsrfContext.Provider value={csrf}>
       <div className="app">
         <EditorHeader
           pages={pages} current={view === 'edit' ? current : null} email={email} changes={changes} save={save}
-          canEdit={editing} canUndo={editing && canUndo} canRedo={editing && canRedo} siteUrl={home}
-          onPage={openPage} onSave={() => void submit()} onCancel={() => guard(discard)} onUndo={undo} onRedo={redo}
+          canEdit={editing} narrow={narrow} siteUrl={home} {...history}
+          onPage={openPage} onSave={() => void submit()} onCancel={() => guard(discard)}
           onHistory={() => guard(() => setView('history'))} onLogout={onLogout}
         >
           {size}
         </EditorHeader>
-        {save.kind === 'error' && (
-          <div className="alerte" role="alert">
-            <p>{save.text}</p>
-            <button type="button" className="bouton" onClick={() => void submit()}>Réessayer</button>
-          </div>
-        )}
         {view === 'history' ? (
           <div className="corps corps--plein"><History /></div>
         ) : (
           <>
             <div className="corps" data-vue={pane}>
               <aside className="panneau" aria-label="Contenu de la page">
-                {current === null ? <p className="panneau__aide">Aucune page à modifier.</p>
+                {save.kind === 'error' && (
+                  <div className="alerte" role="alert">
+                    <Icone nom="alerte" />
+                    <div>
+                      <strong>Pas encore en ligne</strong>
+                      <p>Vos modifications sont toujours là, rien n’est perdu.</p>
+                      <p>{save.text}</p>
+                      <button type="button" className="bouton-clair" onClick={() => void submit()}>Réessayer</button>
+                    </div>
+                  </div>
+                )}
+                {current === null ? <EmptyPage />
                   : page.state === 'loading' ? <Skeleton />
-                  : page.state === 'error' ? <p role="alert" className="error panneau__aide">{page.message}</p>
-                  : <PageForm data={page.data} content={content} section={section} onSection={openSection}
-                      onChange={update} onActive={setActive} onHover={setHover} />}
+                  : page.state === 'error' ? <p role="alert" className="erreur-champ panneau__dedans">{page.message}</p>
+                  : <PageForm data={page.data} label={pageLabel} content={content} section={section} onSection={openSection}
+                      onChange={update} onActive={setActive} onHover={setHover}
+                      onGlobal={hasGlobal && current !== GLOBAL_PAGE ? () => openPage(GLOBAL_PAGE) : undefined} />}
               </aside>
               {page.state === 'ok' && current && (
                 <Preview
-                  url={page.data.url} label={page.data.label} mobile={mobile} pageId={current} shown={pane === 'apercu'}
-                  content={content} active={active} hover={hover} onPick={pick} tools={size}
+                  url={page.data.url} label={pageLabel} mobile={mobile} pageId={current} shown={pane === 'apercu'}
+                  content={content} active={active} hover={hover} onPick={pick} tools={narrow ? size : undefined}
                 />
               )}
             </div>
-            <div className="bascule" role="group" aria-label="Affichage">
-              <button type="button" aria-pressed={pane === 'modifier'} onClick={() => setPane('modifier')}>Modifier</button>
-              <button type="button" aria-pressed={pane === 'apercu'} onClick={() => setPane('apercu')}>Aperçu</button>
-            </div>
+            {narrow && (
+              <div className="pied">
+                <div className="pied__etat">
+                  <SaveStatus changes={changes} save={save} />
+                  <UndoRedo {...history} />
+                </div>
+                <div className="pied__actions">
+                  <div className="taille" role="group" aria-label="Affichage">
+                    <button type="button" aria-pressed={pane === 'modifier'} onClick={() => setPane('modifier')}>Modifier</button>
+                    <button type="button" aria-pressed={pane === 'apercu'} onClick={() => setPane('apercu')}>Aperçu</button>
+                  </div>
+                  <SaveButton changes={changes} save={save} canEdit={editing} onSave={() => void submit()} />
+                </div>
+              </div>
+            )}
           </>
+        )}
+        {toast && (
+          <div className="toast" role="status">
+            <span className="toast__tampon"><Icone nom="coche" /></span>
+            <div><strong>C’est en ligne</strong><p>Vos clients voient déjà la nouvelle version de « {pageLabel} ».</p></div>
+          </div>
         )}
       </div>
     </CsrfContext.Provider>
@@ -129,6 +184,24 @@ function Skeleton() {
   )
 }
 
+// Illustration : un crochet libre sur le panneau perforé, une étiquette en pointillés (Léa).
+function EmptyPage() {
+  return (
+    <div className="vide">
+      <svg className="illu" viewBox="0 0 168 132" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <g fill="currentColor" stroke="none" opacity=".25">
+          {[[16, 16], [52, 16], [88, 16], [124, 16], [16, 52], [124, 52], [16, 88], [52, 88], [124, 88], [16, 124], [88, 124], [124, 124]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="3" />)}
+        </g>
+        <path d="M70 46v14a8 8 0 0 0 16 0" />
+        <path d="M60 80h44l12 12-12 12H60z" strokeDasharray="6 6" />
+        <circle className="a" cx="70" cy="92" r="3.5" stroke="none" />
+      </svg>
+      <h2>Rien à modifier ici pour l’instant</h2>
+      <p>Cette page n’a pas encore de partie modifiable. Si vous voulez changer quelque chose dessus, écrivez à Maël : il l’ajoute.</p>
+    </div>
+  )
+}
+
 const fieldOf = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>('[data-path]') : null)
 const activeOf = (el: HTMLElement | null): Active =>
   el?.dataset.path ? { path: el.dataset.path, label: el.querySelector('label')?.textContent?.trim() ?? '' } : null
@@ -140,41 +213,32 @@ function openField(path: string) {
   for (let d = field.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   field.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
-  field.querySelector<HTMLElement>('input, textarea, select')?.focus({ preventScroll: true })
+  field.querySelector<HTMLElement>('input:not([tabindex="-1"]), textarea, select, button')?.focus({ preventScroll: true })
 }
 
 const titleOf = (key: string, s: Schema) => s.title ?? key
 
-function countOf(s: Schema, value: unknown): string {
-  const kind = kindOf(s)
-  if (kind === 'array') {
-    const n = Array.isArray(value) ? value.length : 0
-    return `${n} élément${n > 1 ? 's' : ''}`
-  }
-  if (kind !== 'object' || s['x-widget'] === 'image') return ''
-  const n = Object.keys(s.properties ?? {}).length
-  return `${n} champ${n > 1 ? 's' : ''}`
-}
-
 type FormProps = {
   data: PageData
+  label: string
   content: unknown
   section: string | null
   onSection: (key: string | null) => void
   onChange: (next: unknown) => void
   onActive: (a: Active) => void
   onHover: (path: string | null) => void
+  onGlobal?: () => void
 }
 
-// Une page = la liste de ses sections (propriétés de 1er niveau du schéma) ; un clic ouvre les réglages d'une section.
-function PageForm({ data, content, section, onSection, onChange, onActive, onHover }: FormProps) {
+// Une page = la liste de ses parties (propriétés de 1er niveau du schéma) ; un clic ouvre les réglages d'une partie.
+function PageForm({ data, label, content, section, onSection, onChange, onActive, onHover, onGlobal }: FormProps) {
   const values = (content ?? {}) as Record<string, unknown>
   const fields = kindOf(data.schema) === 'object' ? Object.entries(data.schema.properties ?? {}) : []
   const open = fields.find(([key]) => key === section)
   const root = useRef<HTMLFormElement>(null)
   const previous = useRef<string | null>(section)
 
-  // Focus : sur le titre de la section ouverte, ou sur son bouton au retour à la liste.
+  // Focus : sur le titre de la partie ouverte, ou sur son bouton au retour à la liste.
   useEffect(() => {
     const before = previous.current
     previous.current = section
@@ -184,6 +248,20 @@ function PageForm({ data, content, section, onSection, onChange, onActive, onHov
       : [...(root.current?.querySelectorAll<HTMLElement>('[data-section]') ?? [])].find((b) => b.dataset.section === before)
     target?.focus()
   }, [section])
+
+  if (fields.length === 0) return <EmptyPage />
+
+  const tag = ([key, sub]: [string, Schema]) => (
+    <li key={key}>
+      <button type="button" className="etiquette" data-section={key} onClick={() => onSection(key)}>
+        <span className="etiquette__oeillet"><Icone nom={iconeDeSection(sub['x-icone'])} /></span>
+        <span className="etiquette__nom">{titleOf(key, sub)}</span>{' '}
+        {sub.description && <span className="etiquette__aide">{sub.description}</span>}
+        <Icone nom="chevron" />
+      </button>
+    </li>
+  )
+  const plus = fields.filter(([k, s]) => isPlus(k, s))
 
   return (
     <form
@@ -197,24 +275,31 @@ function PageForm({ data, content, section, onSection, onChange, onActive, onHov
         <SectionSettings name={open[0]} schema={open[1]} value={values[open[0]]} onBack={() => onSection(null)}
           onChange={(v) => onChange({ ...values, [open[0]]: v })} />
       ) : (
-        <>
+        <div className="panneau__dedans">
           <div className="panneau__tete">
-            <h1>{data.label}</h1>
-            {data.url && <a href={data.url} target="_blank" rel="noreferrer">Voir en ligne</a>}
+            <h1>{label}</h1>
+            {data.url && (
+              <a className="lien" href={data.url} target="_blank" rel="noreferrer">
+                Voir cette page en ligne<Icone nom="dehors" /><span className="sr-only"> (nouvel onglet)</span>
+              </a>
+            )}
           </div>
-          <p className="panneau__aide">Choisissez une section pour modifier ses textes. L’aperçu suit la frappe ; pensez à enregistrer.</p>
-          <h2 className="sr-only">Sections</h2>
-          <ul className="sections">
-            {fields.map(([key, sub]) => (
-              <li key={key}>
-                <button type="button" data-section={key} onClick={() => onSection(key)}>
-                  <span className="sections__titre">{titleOf(key, sub)}</span>{' '}
-                  <span className="sections__nombre">{countOf(sub, values[key])}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
+          <p className="panneau__aide">Choisissez une partie de la page. Le résultat s’affiche dans l’aperçu avant d’être mis en ligne.</p>
+          <h2 className="sr-only">Parties de la page</h2>
+          <ul className="sections">{fields.filter(([k, s]) => !isPlus(k, s)).map(tag)}</ul>
+          {plus.length > 0 && (
+            <MoreSettings labels={plus.map(([k, s]) => titleOf(k, s))} todo={0} initiallyOpen={plus.some(([k]) => k === previous.current)}>
+              <ul className="sections">{plus.map(tag)}</ul>
+            </MoreSettings>
+          )}
+          {onGlobal && (
+            <p className="panneau__note">
+              <Icone nom="infos" />
+              <span>Téléphone, adresse et horaires d’ouverture se changent dans{' '}
+                <button type="button" className="lien" onClick={onGlobal}>{GLOBAL_LABEL}</button>, une seule fois pour tout le site.</span>
+            </p>
+          )}
+        </div>
       )}
     </form>
   )
@@ -224,19 +309,25 @@ type SectionProps = { name: string; schema: Schema; value: unknown; onBack: () =
 
 function SectionSettings({ name, schema, value, onBack, onChange }: SectionProps) {
   const isObject = kindOf(schema) === 'object' && schema['x-widget'] !== 'image'
+  const icone = iconeDeSection(schema['x-icone'])
   return (
     <section className="reglages" aria-labelledby="reglages-titre">
       <div className="reglages__tete">
-        <button type="button" className="reglages__retour" onClick={onBack}>
-          <span aria-hidden="true">‹</span> Toutes les sections
+        <button type="button" className="retour" onClick={onBack}>
+          <Icone nom="retour" />Toutes les parties
         </button>
-        <h2 id="reglages-titre" tabIndex={-1}>{titleOf(name, schema)}</h2>
+        <div className="reglages__titre">
+          <span className="etiquette__oeillet"><Icone nom={icone} /></span>
+          <h2 id="reglages-titre" tabIndex={-1}>{titleOf(name, schema)}</h2>
+        </div>
+        {schema.description && isObject && <p className="reglages__aide">{schema.description}</p>}
       </div>
-      <div className="section__champs">
-        {schema.description && isObject && <p className="hint">{schema.description}</p>}
-        {isObject
-          ? <Fields path={name} schema={schema} value={value} onChange={onChange} />
-          : <FormField name={name} schema={schema} value={value} onChange={onChange} />}
+      <div className="champs">
+        <SectionIcon.Provider value={icone}>
+          {isObject
+            ? <Fields path={name} schema={schema} value={value} onChange={onChange} />
+            : <FormField name={name} schema={schema} value={value} onChange={onChange} />}
+        </SectionIcon.Provider>
       </div>
     </section>
   )

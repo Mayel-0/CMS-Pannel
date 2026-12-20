@@ -45,6 +45,7 @@ describe('aperçu en direct (pont panel → site)', () => {
   })
 
   it('écran étroit : passer à l’onglet Aperçu renvoie le repère pour que le site défile', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 899px)', addEventListener: () => undefined, removeEventListener: () => undefined }))
     const { post } = await ouvrir()
     await userEvent.click(await field('Haut de page', 'Titre'))
     post.mockClear()

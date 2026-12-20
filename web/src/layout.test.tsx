@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Editor } from './Editor'
@@ -42,28 +42,37 @@ describe('layout de l’éditeur', () => {
     expect(await screen.findByTitle('Aperçu : Fiche')).toHaveAttribute('src', `${SITE}/carte/margherita?cms-preview=1`)
   })
 
-  it('Informations générales : dans le menu, pas dans le sélecteur', async () => {
+  it('Infos du site : en dernier dans le sélecteur, dans le menu et dans la note de la liste', async () => {
     render(<Editor csrf="tok" />)
-    await openSection('Haut de page')
-    expect(screen.queryByRole('option', { name: 'Informations générales' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Informations générales du site' }))
-    expect(await screen.findByRole('heading', { name: 'Informations générales' })).toBeInTheDocument()
+    await screen.findByRole('button', { name: /^Haut de page/ })
+    const options = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(options).toEqual(['Page d’accueil', 'Fiche', 'Infos du site'])
+    await userEvent.click(screen.getByRole('button', { name: 'Infos du site' })) // note sous la liste
+    expect(await screen.findByRole('heading', { name: 'Infos du site', level: 1 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Infos du site' })).toBeNull() // pas de note sur la page elle-même
+    await userEvent.selectOptions(screen.getByLabelText('Page'), 'Page d’accueil')
+    await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+    await userEvent.click(within(document.getElementById('menu-liste')!).getByRole('button', { name: 'Infos du site' }))
+    expect(await screen.findByRole('heading', { name: 'Infos du site', level: 1 })).toBeInTheDocument()
   })
 
   it('Enregistrer de l’en-tête : inactif sans modification, compte les champs modifiés, enregistre', async () => {
     render(<Editor csrf="tok" />)
     await openSection('Haut de page')
-    const save = screen.getByRole('button', { name: 'Enregistrer' })
+    const save = screen.getByRole('button', { name: 'Enregistré' })
     expect(save).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('status')).toHaveTextContent('Tout est enregistré')
+    expect(screen.getByRole('status')).toHaveTextContent('Tout est en ligne')
     await userEvent.type(screen.getByLabelText('Titre'), '!!')
     await userEvent.type(screen.getByLabelText('Texte'), '?')
-    expect(screen.getByRole('status')).toHaveTextContent('2 modifications non enregistrées')
+    expect(screen.getByRole('status')).toHaveTextContent('2 modifications pas encore en ligne')
+    expect(save).toHaveAccessibleName('Enregistrer') // le nombre est visuel, l'état le dit déjà
+    expect(save).toHaveAttribute('aria-disabled', 'false')
     await userEvent.click(save)
     expect(puts()).toHaveLength(1)
-    expect(await screen.findByText(/Enregistré à/)).toBeInTheDocument()
+    expect(await screen.findByText(/^En ligne à \d+ h \d{2}$/)).toBeInTheDocument()
+    expect(save).toHaveAccessibleName('Enregistré')
     expect(save).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('C’est en ligne')).toBeInTheDocument() // toast
   })
 
   it('Ctrl + S enregistre la page ouverte', async () => {
@@ -86,8 +95,8 @@ describe('layout de l’éditeur', () => {
 
   it('liste des sections au départ, sans aucun champ ouvert', async () => {
     render(<Editor csrf="tok" />)
-    expect(await screen.findByRole('button', { name: 'Haut de page 2 champs' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Infos 1 champ' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Haut de page' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Infos' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Titre')).toBeNull()
   })
 
@@ -97,8 +106,8 @@ describe('layout de l’éditeur', () => {
     expect(screen.getByRole('heading', { name: 'Haut de page' })).toHaveFocus()
     expect(screen.getByLabelText('Titre')).toHaveValue('Bonjour')
     expect(screen.queryByLabelText('Téléphone')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /Toutes les sections/ }))
-    expect(screen.getByRole('button', { name: 'Haut de page 2 champs' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Toutes les parties' }))
+    expect(screen.getByRole('button', { name: 'Haut de page' })).toHaveFocus()
   })
 
   it('annuler / rétablir dans l’en-tête', async () => {
@@ -110,7 +119,7 @@ describe('layout de l’éditeur', () => {
     await userEvent.type(titre, ' !')
     await userEvent.click(undo)
     expect(titre).toHaveValue('Bonjour')
-    expect(screen.getByRole('status')).toHaveTextContent('Tout est enregistré')
+    expect(screen.getByRole('status')).toHaveTextContent('Tout est en ligne')
     await userEvent.click(redo)
     expect(titre).toHaveValue('Bonjour !')
     expect(redo).toHaveAttribute('aria-disabled', 'true')

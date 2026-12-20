@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError, verifyCode, type Session } from './api'
+import { Icone } from './icones'
 
 type Props = { pending: string; email: string; onDone: (s: Session) => void; onRestart: () => void }
 
@@ -28,24 +29,28 @@ export function CodeStep({ pending, email, onDone, onRestart }: Props) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <h1>Code de vérification</h1>
-      <p>Étape 2 sur 2 : un code à 6 chiffres vient d’être envoyé à {email}. Il est valable 10 minutes.</p>
-      <label htmlFor={codeId}>Code à 6 chiffres</label>
-      <input
-        id={codeId}
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={6}
-        pattern="[0-9]{6}"
-        value={code}
-        disabled={locked}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-      />
-      {error && <p role="alert" className="error">{error}</p>}
-      <button type="submit" disabled={busy || locked || code.length !== 6}>
+      <h1>Code reçu par email</h1>
+      <p className="etapes">Étape 2 sur 2 : un code à 6 chiffres vient d’arriver sur {email}. Il marche 10 minutes.</p>
+      <div className="champ">
+        <label htmlFor={codeId}>Code à 6 chiffres</label>
+        <input
+          id={codeId}
+          className="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          pattern="[0-9]{6}"
+          value={code}
+          disabled={locked}
+          aria-describedby={error ? `${codeId}-erreur` : undefined}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+        />
+        {error && <p role="alert" id={`${codeId}-erreur`} className="erreur-champ"><Icone nom="alerte" />{error}</p>}
+      </div>
+      <button type="submit" className="enregistrer bouton-large" disabled={busy || locked || code.length !== 6}>
         {busy ? 'Vérification…' : 'Se connecter'}
       </button>
-      <button type="button" className="link" onClick={onRestart}>Recommencer la connexion</button>
+      <button type="button" className="retour" onClick={onRestart}><Icone nom="retour" />Recommencer la connexion</button>
     </form>
   )
 }

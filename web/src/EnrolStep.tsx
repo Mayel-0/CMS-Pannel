@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError, enrol } from './api'
 import { generateKeyPair } from './crypto'
+import { Icone } from './icones'
 
 type Props = { onDone: () => void; onBack: () => void }
 
@@ -32,9 +33,9 @@ export function EnrolStep({ onDone, onBack }: Props) {
     return (
       <section>
         <h1>Votre clé est prête</h1>
-        <p>Téléchargez votre fichier de clé et gardez-le précieusement : il vous sera demandé à chaque connexion.</p>
-        <a className="button" href={keyUrl} download="ma-cle.pem">Télécharger ma clé</a>
-        <button type="button" onClick={onDone}>J’ai enregistré mon fichier, me connecter</button>
+        <p className="etapes">Téléchargez votre fichier de clé et gardez-le précieusement : il vous sera demandé à chaque connexion.</p>
+        <a className="enregistrer bouton-large" href={keyUrl} download="ma-cle.pem">Télécharger ma clé</a>
+        <button type="button" className="retour" onClick={onDone}>J’ai enregistré mon fichier, me connecter</button>
       </section>
     )
   }
@@ -42,14 +43,18 @@ export function EnrolStep({ onDone, onBack }: Props) {
   return (
     <form onSubmit={submit} noValidate>
       <h1>Première connexion</h1>
-      <p>Saisissez l’adresse email et le code d’activation que Maël vous a transmis. Votre clé sera créée pour vous.</p>
-      <label htmlFor={emailId}>Adresse email</label>
-      <input id={emailId} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <label htmlFor={tokenId}>Code d’activation</label>
-      <input id={tokenId} autoComplete="off" required value={token} onChange={(e) => setToken(e.target.value)} />
-      {error && <p role="alert" className="error">{error}</p>}
-      <button type="submit" disabled={busy || !email || !token}>{busy ? 'Création…' : 'Créer ma clé'}</button>
-      <button type="button" className="link" onClick={onBack}>Retour à la connexion</button>
+      <p className="etapes">Saisissez l’adresse email et le code d’activation que Maël vous a transmis. Votre clé sera créée pour vous.</p>
+      <div className="champ">
+        <label htmlFor={emailId}>Adresse email</label>
+        <input id={emailId} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </div>
+      <div className="champ">
+        <label htmlFor={tokenId}>Code d’activation</label>
+        <input id={tokenId} autoComplete="off" required value={token} onChange={(e) => setToken(e.target.value)} />
+      </div>
+      {error && <p role="alert" className="erreur-champ"><Icone nom="alerte" />{error}</p>}
+      <button type="submit" className="enregistrer bouton-large" disabled={busy || !email || !token}>{busy ? 'Création…' : 'Créer ma clé'}</button>
+      <button type="button" className="retour" onClick={onBack}><Icone nom="retour" />Retour à la connexion</button>
     </form>
   )
 }

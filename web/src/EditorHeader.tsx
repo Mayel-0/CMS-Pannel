@@ -1,84 +1,108 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ManifestPage } from './api'
+import { Icone, Marque } from './icones'
 import type { SaveState } from './usePage'
 
 export const GLOBAL_PAGE = 'global'
+export const GLOBAL_LABEL = 'Infos du site'
 
-type Props = {
+const time = (d: Date) => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
+
+type StateProps = { changes: number; save: SaveState }
+
+// État d'enregistrement, lu avec le bouton Enregistrer posé juste après. La fin des phrases longues se cache sous 1280 px.
+export function SaveStatus({ changes, save }: StateProps) {
+  let mod = 'propre'
+  let body: ReactNode = <><Icone nom="coche" /><span>Tout est en ligne</span></>
+  if (save.kind === 'saving') {
+    mod = 'enregistrement'
+    body = <span>Mise en ligne…</span>
+  } else if (save.kind === 'error') {
+    mod = 'erreur'
+    body = <><Icone nom="alerte" /><span>Pas enregistré</span></>
+  } else if (changes > 0) {
+    mod = 'modifie'
+    body = <span>{plural(changes, 'modification')}<span className="etat__long"> pas encore en ligne</span></span>
+  } else if (save.kind === 'ok') {
+    mod = 'succes'
+    body = <><Icone nom="coche" /><span>En ligne à {time(save.at)}</span></>
+  }
+  return <p className={`etat etat--${mod}`} role="status">{body}</p>
+}
+
+type SaveProps = StateProps & { canEdit: boolean; onSave: () => void }
+
+// La seule touche jaune de l'écran. Rien à enregistrer : « Enregistré », en creux (aria-disabled, reste lisible au clavier).
+export function SaveButton({ changes, save, canEdit, onSave }: SaveProps) {
+  const saving = save.kind === 'saving'
+  const idle = !canEdit || changes === 0 || saving
+  const stamp = save.kind === 'ok' && changes === 0
+  return (
+    <button type="button" className={`enregistrer${stamp ? ' is-tampon' : ''}`} aria-disabled={idle}
+      aria-keyshortcuts="Control+S Meta+S" onClick={() => { if (!idle) onSave() }}>
+      {idle ? <><Icone nom="coche" />{saving ? 'Mise en ligne…' : 'Enregistré'}</>
+        : <>Enregistrer<span className="enregistrer__nombre" aria-hidden="true">{changes}</span></>}
+    </button>
+  )
+}
+
+type HistoryProps = { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void }
+
+export function UndoRedo({ canUndo, canRedo, onUndo, onRedo }: HistoryProps) {
+  return (
+    <div className="historique-edition" role="group" aria-label="Historique des modifications">
+      <button type="button" className="bouton-sombre" aria-label="Annuler la dernière modification" title="Annuler la dernière modification"
+        aria-disabled={!canUndo} onClick={() => { if (canUndo) onUndo() }}><Icone nom="annuler" /></button>
+      <button type="button" className="bouton-sombre" aria-label="Rétablir la modification" title="Rétablir la modification"
+        aria-disabled={!canRedo} onClick={() => { if (canRedo) onRedo() }}><Icone nom="annuler" style={{ transform: 'scaleX(-1)' }} /></button>
+    </div>
+  )
+}
+
+type Props = StateProps & HistoryProps & {
   pages: ManifestPage[]
   current: string | null
   email: string
-  changes: number
-  save: SaveState
   canEdit: boolean
-  canUndo: boolean
-  canRedo: boolean
+  narrow: boolean // écran < 900 px : état, annuler/rétablir et Enregistrer passent dans le pied
   onPage: (id: string) => void
   onSave: () => void
   onCancel: () => void
-  onUndo: () => void
-  onRedo: () => void
   onHistory: () => void
   onLogout: () => void
   siteUrl?: string
   children?: ReactNode // réglages d'aperçu, placés avant les actions
 }
 
-// Flèche courbe dessinée pour le panel ; retournée horizontalement pour « Rétablir ».
-function Arrow({ flip = false }: { flip?: boolean }) {
-  return (
-    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" style={flip ? { transform: 'scaleX(-1)' } : undefined}>
-      <path d="M7 4 3 8l4 4M3.5 8H12a5 5 0 0 1 0 10H9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-const time = (d: Date) => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
-
-function stateOf(changes: number, save: SaveState): { mod: string; text: string } {
-  if (save.kind === 'saving') return { mod: '', text: 'Enregistrement…' }
-  if (save.kind === 'error') return { mod: 'erreur', text: 'Non enregistré' }
-  if (changes > 0) {
-    return { mod: 'attente', text: `${changes} modification${changes > 1 ? 's' : ''} non enregistrée${changes > 1 ? 's' : ''}` }
-  }
-  if (save.kind === 'ok') return { mod: 'ok', text: `Enregistré à ${time(save.at)}` }
-  return { mod: '', text: 'Tout est enregistré' }
-}
-
 export function EditorHeader(p: Props) {
-  const state = stateOf(p.changes, p.save)
-  const idle = !p.canEdit || p.changes === 0 || p.save.kind === 'saving'
-  const choices = p.pages.filter((pg) => pg.id !== GLOBAL_PAGE)
   const hasGlobal = p.pages.some((pg) => pg.id === GLOBAL_PAGE)
-  // aria-disabled plutôt que disabled : le bouton reste focusable et lisible.
-  const guarded = (fn: () => void) => () => { if (!idle) fn() }
+  const choices = p.pages.filter((pg) => pg.id !== GLOBAL_PAGE)
+  const canCancel = p.canEdit && p.changes > 0 && p.save.kind !== 'saving'
 
   return (
     <header className="entete">
+      <div className="entete__site">
+        {p.narrow ? <span className="marque-tuile"><Marque court /></span> : <Marque />}
+      </div>
       <div className="entete__page">
         <label htmlFor="choix-page">Page</label>
-        <select id="choix-page" value={p.current ?? ''} onChange={(e) => p.onPage(e.target.value)}>
-          {p.current === GLOBAL_PAGE && <option value={GLOBAL_PAGE}>Informations générales</option>}
+        <select id="choix-page" className="select-sombre" value={p.current ?? ''} onChange={(e) => p.onPage(e.target.value)}>
           {p.current === null && <option value="">— Choisir —</option>}
           {choices.map((pg) => <option key={pg.id} value={pg.id}>{pg.label}</option>)}
+          {hasGlobal && <option value={GLOBAL_PAGE}>{GLOBAL_LABEL}</option>}
         </select>
       </div>
-      <p className={`entete__etat${state.mod ? ` entete__etat--${state.mod}` : ''}`} role="status">
-        <span>{state.text}</span>
-      </p>
-      {p.children}
-      <div className="entete__actions">
-        <div className="historique-edition" role="group" aria-label="Historique des modifications">
-          <button type="button" className="bouton bouton--icone" aria-label="Annuler la dernière modification" title="Annuler la dernière modification"
-            aria-disabled={!p.canUndo} onClick={() => { if (p.canUndo) p.onUndo() }}><Arrow /></button>
-          <button type="button" className="bouton bouton--icone" aria-label="Rétablir la modification" title="Rétablir la modification"
-            aria-disabled={!p.canRedo} onClick={() => { if (p.canRedo) p.onRedo() }}><Arrow flip /></button>
-        </div>
-        <button type="button" className="bouton bouton--annuler" aria-disabled={idle} onClick={guarded(p.onCancel)}>Tout annuler</button>
-        <button type="button" className="bouton bouton--principal" aria-disabled={idle} aria-keyshortcuts="Control+S Meta+S" onClick={guarded(p.onSave)}>
-          Enregistrer
-        </button>
-        <Menu email={p.email} siteUrl={p.siteUrl} hasGlobal={hasGlobal} canCancel={!idle}
+      <div className="entete__droite">
+        {!p.narrow && (
+          <>
+            {p.children}
+            <UndoRedo canUndo={p.canUndo} canRedo={p.canRedo} onUndo={p.onUndo} onRedo={p.onRedo} />
+            <SaveStatus changes={p.changes} save={p.save} />
+            <SaveButton changes={p.changes} save={p.save} canEdit={p.canEdit} onSave={p.onSave} />
+          </>
+        )}
+        <Menu email={p.email} siteUrl={p.siteUrl} hasGlobal={hasGlobal} canCancel={canCancel}
           onGlobal={() => p.onPage(GLOBAL_PAGE)} onHistory={p.onHistory} onLogout={p.onLogout} onCancel={p.onCancel} />
       </div>
     </header>
@@ -122,17 +146,17 @@ function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLog
 
   return (
     <div className="menu" ref={root}>
-      <button type="button" ref={button} className="bouton" aria-expanded={open} aria-controls="menu-liste" onClick={() => setOpen(!open)}>
-        Menu
+      <button type="button" ref={button} className="bouton-sombre bouton-sombre--cadre" aria-expanded={open} aria-controls="menu-liste" onClick={() => setOpen(!open)}>
+        <Icone nom="menu" /><span className="menu__texte">Menu</span>
       </button>
       <ul id="menu-liste" className="menu__liste" hidden={!open}>
-        <li className="menu__compte">Connecté : {email}</li>
-        {canCancel && <li className="menu__annuler"><button type="button" onClick={pick(onCancel)}>Tout annuler</button></li>}
-        {hasGlobal && <li><button type="button" onClick={pick(onGlobal)}>Informations générales du site</button></li>}
-        <li><button type="button" onClick={pick(onHistory)}>Historique</button></li>
-        {siteUrl && <li><a href={siteUrl} target="_blank" rel="noreferrer">Voir le site en ligne</a></li>}
+        <li className="menu__compte">Connecté avec<strong>{email}</strong></li>
+        {hasGlobal && <li><button type="button" onClick={pick(onGlobal)}><Icone nom="infos" />{GLOBAL_LABEL}</button></li>}
+        <li><button type="button" onClick={pick(onHistory)}><Icone nom="historique" />Versions enregistrées</button></li>
+        {siteUrl && <li><a href={siteUrl} target="_blank" rel="noreferrer"><Icone nom="dehors" />Voir le site en ligne<span className="sr-only"> (nouvel onglet)</span></a></li>}
+        {canCancel && <li><button type="button" onClick={pick(onCancel)}><Icone nom="annuler" />Tout annuler depuis le dernier enregistrement</button></li>}
         <li className="menu__sep" aria-hidden="true" />
-        <li><button type="button" onClick={pick(onLogout)}>Se déconnecter</button></li>
+        <li><button type="button" onClick={pick(onLogout)}><Icone nom="sortir" />Se déconnecter</button></li>
       </ul>
     </div>
   )
