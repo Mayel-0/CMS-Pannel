@@ -1,0 +1,91 @@
+/* Établi : variables de l'éditeur CMS v1.2 (Léa, 2026-12-20)
+   À copier tel quel dans web/src/styles.css (remplace le bloc :root de la v1.1).
+   Polices : design/v1.2/fonts/ → à copier dans web/public/fonts/ (ou web/src/assets/fonts/).
+   Toute modification passe par Léa. */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage-grotesque.woff2") format("woff2-variations");
+  font-weight: 200 800; font-stretch: 75% 100%; font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/atkinson-hyperlegible-next.woff2") format("woff2-variations");
+  font-weight: 200 800; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/atkinson-hyperlegible-next-italic.woff2") format("woff2-variations");
+  font-weight: 200 800; font-style: italic; font-display: swap;
+}
+
+:root {
+  /* --- Couleurs : un établi vert sombre, un mètre ruban jaune, le bleu du repère --- */
+  --etabli:        #1B3832; /* fond de l'en-tête : le plan de travail. Recule derrière n'importe quel site */
+  --etabli-2:      #25473F; /* contrôles posés sur l'en-tête (sélecteur de page, Menu, bascule) */
+  --etabli-trait:  #769A8F; /* bords des contrôles de l'en-tête (4,1:1 sur --etabli, 3,3:1 sur --etabli-2) */
+  --etabli-texte:  #D4E3DC; /* texte secondaire sur l'en-tête (9,5:1) */
+  --plan:          #EEF3EF; /* fond du panneau : gris vert très clair, ni crème ni blanc clinique */
+  --plan-2:        #DFE8E2; /* pastille des icônes, survol des étiquettes */
+  --papier:        #FFFFFF; /* étiquettes de section et champs : ce qu'on remplit est blanc */
+  --filet:         #CAD6CF; /* séparateurs décoratifs uniquement */
+  --encre:         #15211D; /* texte */
+  --encre-doux:    #43534C; /* aides, phrases sous les titres (7,4:1 sur --plan) */
+  --bord-champ:    #687A72; /* bord des champs (4,5:1 sur blanc, 4,0:1 sur --plan ; exigé ≥ 3:1) */
+
+  --metre:         #F5B82E; /* LE jaune : Enregistrer et la marque. Rien d'autre n'est jaune */
+  --metre-fonce:   #A8740A; /* ombre dure du bouton Enregistrer, liseré */
+  --metre-voile:   #FDF0CF; /* fond « à compléter » dans Plus de réglages */
+
+  --repere:        #0B57D0; /* inchangé : « ce que je modifie » (champ actif, contour sur le site, focus) */
+  --repere-voile:  rgba(11, 87, 208, .08);
+
+  --ok:            #1C6B3D; /* succès sur fond clair */
+  --ok-fond:       #E1F1E6;
+  --ok-clair:      #A9DDBF; /* « Enregistré » sur l'en-tête (8,3:1) */
+  --erreur:        #B3261E;
+  --erreur-fond:   #FCE9E7;
+  --erreur-clair:  #FFB8AE; /* « Non enregistré » sur l'en-tête (7,7:1) */
+
+  /* --- Polices --- */
+  --f-titre: "Bricolage Grotesque", "Atkinson Hyperlegible Next", sans-serif; /* titres, marque, boutons forts */
+  --f-texte: "Atkinson Hyperlegible Next", system-ui, sans-serif;               /* tout le reste */
+
+  /* --- Échelle typo, ratio 1,2 à partir de 16 px --- */
+  --t-0: .8125rem;  /* 13 px : compteur, mentions */
+  --t-1: .9375rem;  /* 15 px : aides, phrases d'aide des sections */
+  --t-2: 1rem;      /* 16 px : libellés, champs, boutons (16 px évite le zoom iOS) */
+  --t-3: 1.1875rem; /* 19 px : nom des sections */
+  --t-4: 1.4375rem; /* 23 px : titre d'une section ouverte */
+  --t-5: 1.75rem;   /* 28 px : titre de la page dans le panneau, écrans de connexion */
+
+  /* --- Espaces, base 4 px ; le panneau respire en 24 / 32 --- */
+  --e-1: 4px; --e-2: 8px; --e-3: 12px; --e-4: 16px; --e-5: 24px; --e-6: 32px; --e-7: 48px;
+
+  /* --- Dimensions --- */
+  --h-entete:   64px;
+  --l-panneau:  400px; /* 360 px entre 900 et 1279 px */
+  --h-champ:    44px;
+  --bp-etroit:  900px;
+
+  /* --- Formes : chaque objet a sa forme --- */
+  --r-champ:    8px;   /* ce qu'on remplit */
+  --r-etiquette: 12px; /* étiquettes de section (avec l'œillet) */
+  --r-bouton:   10px;
+  --r-pastille: 999px; /* état d'enregistrement, compteur */
+
+  /* --- Ombres : « posé sur l'établi », jamais de flou décoratif --- */
+  --ombre-pose:    0 1px 0 rgba(21, 33, 29, .10), 0 2px 6px -2px rgba(21, 33, 29, .12); /* étiquettes */
+  --ombre-touche:  0 3px 0 var(--metre-fonce);                                          /* Enregistrer : une touche qu'on enfonce */
+  --ombre-flotte:  0 16px 36px -14px rgba(10, 26, 21, .5);                              /* menu, toast, dialogue */
+
+  /* --- Mouvement --- */
+  --m-court: 140ms;
+  --m-moyen: 220ms;
+  --m-sortie: cubic-bezier(.2, .8, .2, 1);
+  --m-tampon: cubic-bezier(.34, 1.56, .64, 1); /* léger rebond, seulement pour le tampon « Enregistré » */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --m-court: 0ms; --m-moyen: 0ms; }
+}

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Établi : trois pistes sur le même écran</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* Même écran (Haut de page, 1 modification), trois partis pris. #a, #b ou #c dans l'adresse. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 16px/1.5 var(--f-texte); }
+.ecran { height: 100vh; display: flex; flex-direction: column; }
+.tete { height: 64px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 24px; }
+.tete__nom { font: 760 1.5rem/1 var(--f-titre); }
+.tete select { appearance: none; height: 40px; width: 240px; padding: 0 14px; font: 700 16px var(--f-texte); }
+.tete__droite { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.etat { font-size: 15px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.etat::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.btn { height: 44px; padding: 0 22px; font: 700 16px var(--f-titre); border: 0; }
+.btn-2 { height: 40px; padding: 0 14px; font: 700 15px var(--f-texte); background: none; }
+.corps { flex: 1; min-height: 0; display: grid; grid-template-columns: 400px 1fr; }
+.pan { overflow: hidden; padding: 24px; }
+.pan h2 { margin: 12px 0 4px; font: 700 23px/1.2 var(--f-titre); display: flex; gap: 12px; align-items: center; }
+.pan .aide { margin: 0 0 24px; font-size: 15px; }
+.champ { position: relative; display: flex; flex-direction: column; gap: 8px; margin-bottom: 22px; }
+.champ label { font-weight: 700; }
+.champ input, .champ textarea { font: 16px/1.45 var(--f-texte); padding: 10px 12px; width: 100%; }
+.plus { padding: 14px 0; font-weight: 700; }
+.apercu { padding: 16px; display: flex; }
+.apercu div { flex: 1; border-radius: 8px; border: 1px solid #BFC8C3; background: #fff url("apercu-section.png") -378px -74px no-repeat; }
+.pastille { display: grid; place-items: center; width: 44px; height: 44px; }
+.pastille svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pastille .a { fill: var(--metre); stroke: none; }
+.legende { position: fixed; left: 424px; bottom: 32px; max-width: 520px; padding: 16px 20px; border-radius: 12px; background: rgba(255,255,255,.96); box-shadow: 0 10px 30px -10px rgba(0,0,0,.4); font-size: 15px; color: #15211D; }
+.legende strong { font: 700 19px var(--f-titre); display: block; margin-bottom: 4px; }
+.legende p { margin: 0 0 6px; }
+
+/* ---------- A. Établi ---------- */
+[data-piste="a"] .tete { color: #fff; background: var(--etabli) radial-gradient(circle at 1px 1px, rgba(255,255,255,.07) 1.2px, transparent 1.6px) 0 0 / 14px 14px; }
+[data-piste="a"] .tete__nom::first-letter { color: #fff; }
+[data-piste="a"] .tete select { color: #fff; background: var(--etabli-2); border: 1px solid var(--etabli-trait); border-radius: 8px; }
+[data-piste="a"] .etat { color: #fff; } [data-piste="a"] .etat::before { background: var(--metre); }
+[data-piste="a"] .btn { color: var(--encre); background: var(--metre); border-radius: 10px; box-shadow: 0 3px 0 var(--metre-fonce); }
+[data-piste="a"] .btn-2 { color: #fff; border: 1px solid var(--etabli-trait); border-radius: 10px; }
+[data-piste="a"] .pan { background: var(--plan); border-right: 1px solid var(--filet); }
+[data-piste="a"] .pastille { border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1px var(--filet); color: var(--etabli); }
+[data-piste="a"] .aide { color: var(--encre-doux); }
+[data-piste="a"] .champ input, [data-piste="a"] .champ textarea { border: 1px solid var(--bord-champ); border-radius: 8px; background: #fff; }
+[data-piste="a"] .champ.actif::before { content: ""; position: absolute; left: -24px; top: 0; bottom: 0; width: 4px; background: var(--repere); }
+[data-piste="a"] .champ.actif label { color: var(--repere); }
+[data-piste="a"] .plus { border-top: 1.5px dashed var(--bord-champ); }
+
+/* ---------- B. Carnet de commandes ---------- */
+[data-piste="b"] { --bleu: #1D3E8C; --ligne: #DCE5F3; --marge: #D9443A; --surligneur: #FFEF6B; }
+[data-piste="b"] .tete { color: var(--bleu); background: #fff; border-bottom: 3px double var(--bleu); }
+[data-piste="b"] .tete__nom { font-stretch: 75%; font-weight: 800; transform: rotate(-2deg); }
+[data-piste="b"] .tete select { color: var(--bleu); background: #fff; border: 0; border-bottom: 2px solid var(--bleu); border-radius: 0; }
+[data-piste="b"] .etat { color: var(--bleu); }
+[data-piste="b"] .btn { color: #fff; background: var(--bleu); border-radius: 3px; transform: rotate(-1deg); box-shadow: 2px 2px 0 rgba(29,62,140,.3); }
+[data-piste="b"] .btn-2 { color: var(--bleu); border: 1.5px solid var(--bleu); border-radius: 3px; }
+[data-piste="b"] .pan { background: #fff repeating-linear-gradient(#fff 0 31px, var(--ligne) 31px 32px); border-right: 1px solid var(--ligne); box-shadow: inset 56px 0 0 #fff, inset 57px 0 0 var(--marge); padding-left: 76px; }
+[data-piste="b"] .pan h2 { font-stretch: 75%; color: var(--bleu); }
+[data-piste="b"] .pastille { color: var(--bleu); width: 36px; height: 36px; }
+[data-piste="b"] .aide { color: #3F4B66; }
+[data-piste="b"] .champ input, [data-piste="b"] .champ textarea { border: 0; border-bottom: 1.5px solid #5D6B8A; border-radius: 0; background: transparent; }
+[data-piste="b"] .champ.actif label { background: linear-gradient(transparent 45%, var(--surligneur) 45% 90%, transparent 90%); align-self: flex-start; }
+[data-piste="b"] .plus { color: var(--bleu); text-decoration: underline wavy; text-underline-offset: 6px; }
+
+/* ---------- C. Comptoir ---------- */
+[data-piste="c"] { --marine: #0F2E4D; --ciel: #EAF3FB; --menthe: #1F8A66; }
+[data-piste="c"] .tete { color: var(--marine); background: #fff; border-bottom: 1px solid #D3E2EF; }
+[data-piste="c"] .tete__nom { font-weight: 600; letter-spacing: -.02em; }
+[data-piste="c"] .tete select { color: var(--marine); background: var(--ciel); border: 0; border-radius: 999px; }
+[data-piste="c"] .etat { color: #8A5A00; }
+[data-piste="c"] .btn { color: #fff; background: var(--marine); border-radius: 999px; }
+[data-piste="c"] .btn-2 { color: var(--marine); border: 1px solid #A9C1D6; border-radius: 999px; }
+[data-piste="c"] .pan { background: var(--ciel); }
+[data-piste="c"] .pan h2 { font-weight: 600; color: var(--marine); }
+[data-piste="c"] .pastille { border-radius: 12px; background: var(--menthe); color: #fff; }
+[data-piste="c"] .pastille .a { fill: #fff; }
+[data-piste="c"] .aide { color: #3C5670; }
+[data-piste="c"] .champ input, [data-piste="c"] .champ textarea { border: 1px solid #C4D6E6; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(15,46,77,.08); }
+[data-piste="c"] .champ.actif input, [data-piste="c"] .champ.actif textarea { border-color: var(--repere); box-shadow: 0 0 0 4px rgba(11,87,208,.12); }
+[data-piste="c"] .plus { color: var(--marine); }
+</style>
+</head>
+<body data-piste="a">
+<div class="ecran">
+  <header class="tete">
+    <span class="tete__nom" data-nom>établi</span>
+    <select aria-label="Page"><option>Page d'accueil</option></select>
+    <div class="tete__droite">
+      <span class="etat">1 modification pas encore en ligne</span>
+      <button class="btn">Enregistrer</button>
+      <button class="btn-2">Menu</button>
+    </div>
+  </header>
+  <div class="corps">
+    <div class="pan">
+      <span style="font-weight:700;font-size:15px">‹ Toutes les parties</span>
+      <h2><span class="pastille"><svg viewBox="0 0 24 24"><path d="M3.5 9.5 5 4h14l1.5 5.5"/><path d="M3.5 9.5a2.8 2.8 0 0 0 5.6 0 2.8 2.8 0 0 0 5.7 0 2.8 2.8 0 0 0 5.7 0"/><path d="M5 12.5V20h14v-7.5"/><path class="a" d="M10 20v-5.5h4V20z"/><path d="M10 20v-5.5h4V20"/></svg></span>Haut de page</h2>
+      <p class="aide">Le grand titre, la photo, l'accroche.</p>
+      <div class="champ"><label>Où vous trouver</label><input value="Maransin, face à la mairie"></div>
+      <div class="champ actif"><label>Titre</label><textarea rows="2">Pizzas à emporter, pâte maison reposée 24 heures ici</textarea></div>
+      <div class="champ"><label>Texte sous le titre</label><textarea rows="3">Chaque pizza est étalée à la main, sans rouleau. Vous appelez, on la prépare, vous passez la chercher.</textarea></div>
+      <div class="plus">Plus de réglages</div>
+    </div>
+    <div class="apercu"><div></div></div>
+  </div>
+</div>
+<div class="legende" data-legende></div>
+<script>
+const P = {
+  a: ['établi', 'A. Établi', 'Un plan de travail vert sombre percé comme un panneau d\'atelier, et un seul jaune de mètre ruban pour Enregistrer. Le vert gris recule derrière n\'importe quel site ; le jaune ne sert qu\'à l\'action qui compte.'],
+  b: ['carnet', 'B. Carnet de commandes', 'Le bloc de commandes du comptoir : lignes bleues, marge rouge, surligneur jaune sur le champ actif, tampon pour Enregistrer. Très parlant, mais les lignes chargent un panneau long et le bleu d\'encre se confond avec le bleu du repère.'],
+  c: ['comptoir', 'C. Comptoir', 'Clair et arrondi : bleu ciel, marine, pastilles menthe. Rassurant et facile, mais sans caractère : on reconnaît un outil SaaS, pas un atelier, et les arrondis partout aplatissent la hiérarchie.'],
+}
+function montrer() {
+  const k = (location.hash.slice(1) || 'a'); const p = P[k] || P.a
+  document.body.dataset.piste = k; document.querySelector('[data-nom]').textContent = p[0]
+  document.querySelector('[data-legende]').innerHTML = `<strong>${p[1]}</strong><p>${p[2]}</p>`
+}
+addEventListener('hashchange', montrer); montrer()
+</script>
+</body>
+</html>
