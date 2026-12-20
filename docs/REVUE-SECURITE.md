@@ -29,7 +29,7 @@
 | Upload malveillant | réencodage image, types limités, taille et pixels bornés, nom aléatoire |
 | Panel compromis | utilisateur système dédié sans shell, `ProtectSystem=strict`, `ReadWritePaths` limité |
 
-Limites connues : sessions et blocages en mémoire (un redémarrage déconnecte tout le monde et lève les blocages) ; réimport possible d'une ancienne clé publique par un détenteur de jeton ; sauvegarde protégée par une passphrase partagée (pas de clé asymétrique).
+Limites connues : blocages en mémoire (un redémarrage les lève) ; les sessions, elles, sont gardées dans `accounts.db` (empreinte SHA-256 du jeton seulement, jeton CSRF dérivé du jeton, purge à l'expiration) et survivent à un redémarrage (MAEL-450) ; réimport possible d'une ancienne clé publique par un détenteur de jeton ; sauvegarde protégée par une passphrase partagée (pas de clé asymétrique).
 
 ## Résultats des tests d'isolation entre deux comptes
 Tests Go de `internal/api/isolation_test.go` (deux sites réels, un compte par site), tous passants :

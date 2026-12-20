@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"os"
+	"time"
 
 	"github.com/Mayel-0/CMS-Pannel/internal/accounts"
 	"github.com/Mayel-0/CMS-Pannel/internal/auth"
@@ -18,6 +19,34 @@ func (k keyAuth) Authenticate(ctx context.Context, email, nonce string, sig []by
 		return auth.Identity{}, err
 	}
 	return auth.Identity{Email: acc.Email, SiteID: acc.SiteID, Generation: acc.Generation}, nil
+}
+
+// sessionStore adapte accounts.Store à auth.SessionStore (sessions gardées entre deux démarrages).
+type sessionStore struct{ *accounts.Store }
+
+func (s sessionStore) PutSession(key string, sess auth.StoredSession) error {
+	id := sess.Identity
+	return s.Store.PutSession(context.Background(), key,
+		accounts.Session{Email: id.Email, SiteID: id.SiteID, Generation: id.Generation, Expires: sess.Expires})
+}
+
+func (s sessionStore) DeleteSession(key string) error {
+	return s.Store.DeleteSession(context.Background(), key)
+}
+
+func (s sessionStore) ActiveSessions(now time.Time) (map[string]auth.StoredSession, error) {
+	rows, err := s.Store.ActiveSessions(context.Background(), now)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]auth.StoredSession, len(rows))
+	for key, r := range rows {
+		out[key] = auth.StoredSession{
+			Identity: auth.Identity{Email: r.Email, SiteID: r.SiteID, Generation: r.Generation},
+			Expires:  r.Expires,
+		}
+	}
+	return out, nil
 }
 
 // smtpFromEnv lit la config SMTP (CMS_SMTP_ADDR, _USER, _PASS, _FROM). Les

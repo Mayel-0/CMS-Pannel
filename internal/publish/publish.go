@@ -24,6 +24,9 @@ const (
 	maxSuffix    = 99
 	dirMode      = 0o755
 	fileMode     = 0o644
+	// gitWaitDelay : après la limite de temps, git est tué ; ses sous-processus (git-remote-https)
+	// qui gardent la sortie ouverte sont abandonnés au bout de ce délai au lieu de tout bloquer.
+	gitWaitDelay = time.Second
 )
 
 var (
@@ -364,6 +367,7 @@ func (p *Publisher) git(ctx context.Context, args ...string) (string, error) {
 	full := append([]string{"-c", "user.name=" + p.Name, "-c", "user.email=" + p.Email}, args...)
 	cmd := exec.CommandContext(ctx, "git", full...)
 	cmd.Dir = p.Dir
+	cmd.WaitDelay = gitWaitDelay
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	if p.Token != "" {
 		cmd.Env = append(cmd.Env,

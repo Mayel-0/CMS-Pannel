@@ -28,7 +28,7 @@ func (f *fakeMailer) Send(to, subject, body string) error {
 	return f.err
 }
 
-func newClone(t *testing.T) string {
+func newClone(t testing.TB) string {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "content"), 0o755); err != nil {
@@ -55,7 +55,7 @@ func newClone(t *testing.T) string {
 	return dir
 }
 
-func newPublishing(t *testing.T, repo string, m *fakeMailer) *publishing {
+func newPublishing(t testing.TB, repo string, m *fakeMailer) *publishing {
 	t.Helper()
 	p := &publishing{mailer: m, alertTo: "mael@example.com", token: "ghp_SECRET"}
 	p.site = func(*http.Request) (config.Site, error) { return config.Site{ID: "krusty", Repo: repo}, nil }
@@ -149,5 +149,47 @@ func TestSchemaGuardrailRefusesNonConformingPageAndKeepsBranch(t *testing.T) {
 	}
 	if err := pub(`{"t":"ok"}`); err != nil {
 		t.Fatalf("page conforme refusée : %v", err)
+	}
+}
+
+// MAEL-450 : deux enregistrements lancés en même temps sur le même site passent l'un après l'autre,
+// sans « index.lock » ni branche mélangée.
+func TestConcurrentPublishesAreSerialized(t *testing.T) {
+	repo := newClone(t)
+	p := newPublishing(t, repo, &fakeMailer{})
+	pages := func(v string) []publish.Page {
+		return []publish.Page{{ID: "a", Files: []publish.File{{Path: "content/a.json", Data: []byte(`{"t":"` + v + `"}`)}}}}
+	}
+	errs := make(chan error, 2)
+	for _, v := range []string{"x", "y"} {
+		go func() {
+			_, err := p.publish(httptest.NewRequest("PUT", "/", nil), pages(v))
+			errs <- err
+		}()
+	}
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Fatalf("enregistrement simultané : %v", err)
+		}
+	}
+	cmd := exec.Command("git", "branch", "--list", "client/*")
+	cmd.Dir = repo
+	out, _ := cmd.Output()
+	if n := len(strings.Fields(string(out))); n != 2 {
+		t.Fatalf("2 branches client/ attendues, obtenu %d : %s", n, out)
+	}
+}
+
+// Durée d'un enregistrement sans dépôt distant : go test ./cmd/panel -run ^$ -bench Publish -benchtime 20x
+// (au plus 100 branches par minute : garder -benchtime sous 100x).
+func BenchmarkPublish(b *testing.B) {
+	repo := newClone(b)
+	p := newPublishing(b, repo, &fakeMailer{})
+	for b.Loop() {
+		data := []byte(`{"t":"` + time.Now().Format(time.RFC3339Nano) + `"}`)
+		if _, err := p.publish(httptest.NewRequest("PUT", "/", nil), []publish.Page{
+			{ID: "a", Files: []publish.File{{Path: "content/a.json", Data: data}}}}); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

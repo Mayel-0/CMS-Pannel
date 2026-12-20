@@ -83,6 +83,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := createSessions(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	now := func() time.Time { return time.Now().UTC() }
 	return &Store{db: db, now: now, challenges: newChallenges(func() time.Time { return now() })}, nil
 }

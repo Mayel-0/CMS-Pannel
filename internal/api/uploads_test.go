@@ -177,3 +177,25 @@ func TestGetUploadRefusesForeignNamesAndMissingFiles(t *testing.T) {
 		}
 	}
 }
+
+// MAEL-450 : les images d'origine du site (ex. uploads/caliente.jpg) doivent s'afficher en miniature dans le panel.
+func TestGetUploadServesOriginalSiteImages(t *testing.T) {
+	h, root := setup(t)
+	if err := os.MkdirAll(filepath.Join(root, "uploads"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"caliente.jpg", "logo-crousty.png", "burrata_grand.jpeg"} {
+		if err := os.WriteFile(filepath.Join(root, "uploads", name), jpegBytes(t), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		rec := getUpload(h, name)
+		if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "image/") {
+			t.Errorf("%s : code %d, type %q", name, rec.Code, rec.Header().Get("Content-Type"))
+		}
+	}
+	for _, name := range []string{".htaccess.png", "a..b.jpg", "Caliente.svg", "x.jpg.php"} {
+		if rec := getUpload(h, name); rec.Code != 404 {
+			t.Errorf("%s : code %d, attendu 404", name, rec.Code)
+		}
+	}
+}

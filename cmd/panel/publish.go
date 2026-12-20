@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -84,9 +85,11 @@ func (p *publishing) publish(r *http.Request, pages []publish.Page) (publish.Res
 	if err != nil {
 		return publish.Result{}, err
 	}
+	start := time.Now()
 	mu, _ := p.locks.LoadOrStore(site.ID, &sync.Mutex{})
 	mu.(*sync.Mutex).Lock()
 	defer mu.(*sync.Mutex).Unlock()
+	waited := time.Since(start)
 	ctx, cancel := contextWithTimeout(r)
 	defer cancel()
 	pub := &publish.Publisher{
@@ -94,7 +97,29 @@ func (p *publishing) publish(r *http.Request, pages []publish.Page) (publish.Res
 		Name: envOr("CMS_GIT_NAME", defaultGitName), Email: envOr("CMS_GIT_EMAIL", defaultGitEmail),
 		Now: time.Now, Validate: schemaValidator(site.Repo),
 	}
-	return pub.Publish(ctx, pages)
+	res, err := pub.Publish(ctx, pages)
+	logPublish(site.ID, pages, res, err, waited, time.Since(start))
+	return res, err
+}
+
+// logPublish écrit une ligne par enregistrement : site, pages, branche, attente du verrou, durée.
+// Ni email, ni contenu, ni jeton. Le détail d'une erreur est journalisé par l'API (avec alerte).
+func logPublish(siteID string, pages []publish.Page, res publish.Result, err error, waited, total time.Duration) {
+	ids := make([]string, len(pages))
+	for i, pg := range pages {
+		ids[i] = oneLine(pg.ID)
+	}
+	state := "fusionné"
+	switch {
+	case errors.Is(err, publish.ErrNothingToPublish):
+		state = "rien à publier"
+	case err != nil:
+		state = "échec"
+	case !res.Merged:
+		state = "non fusionné"
+	}
+	log.Printf("publication : site=%s pages=%s branche=%s état=%s attente=%s durée=%s",
+		siteID, strings.Join(ids, ","), res.Branch, state, waited.Round(time.Millisecond), total.Round(time.Millisecond))
 }
 
 // siteOfSession déduit le site de la session, jamais de la requête.

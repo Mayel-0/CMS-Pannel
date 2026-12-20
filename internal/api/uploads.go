@@ -24,8 +24,10 @@ const (
 	uploadsDir     = "uploads/"
 )
 
-// uploadName : seuls les noms générés par le serveur sont servis.
-var uploadName = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png)$`)
+// uploadName : noms servis par GET /api/uploads/{name}. Ceux que génère le serveur (32 hex) et ceux
+// des images d'origine du site (ex. caliente.jpg). Ni « / », ni « .. », ni fichier caché : rien ne sort
+// de uploads/, et seuls JPEG et PNG sont servis.
+var uploadName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}\.(jpg|jpeg|png)$`)
 
 var errTooBig = errors.New("fichier trop volumineux")
 
@@ -136,7 +138,7 @@ func (h *handler) getUpload(w http.ResponseWriter, r *http.Request, st store.Con
 		return
 	}
 	ctype := "image/png"
-	if strings.HasSuffix(name, ".jpg") {
+	if !strings.HasSuffix(name, ".png") {
 		ctype = "image/jpeg"
 	}
 	w.Header().Set("Content-Type", ctype)

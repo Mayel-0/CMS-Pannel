@@ -19,6 +19,7 @@ const (
 	authorPrefix  = "Par: "
 	fieldSep      = "\x1f"
 	recordSep     = "\x1e"
+	gitWaitDelay  = time.Second // voir publish : ne pas rester bloqué après la limite de temps
 )
 
 // Entry est une ligne du journal : quand, quelle page, par qui.
@@ -37,6 +38,7 @@ func Read(ctx context.Context, dir string, limit int) ([]Entry, error) {
 	format := "--format=%aI" + fieldSep + "%s" + fieldSep + "%b" + recordSep
 	cmd := exec.CommandContext(ctx, "git", "log", "main", "--no-merges", "--grep=^"+subjectPrefix, format)
 	cmd.Dir = dir
+	cmd.WaitDelay = gitWaitDelay
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

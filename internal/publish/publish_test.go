@@ -330,3 +330,25 @@ func TestPublishRollsBackLocalMainWhenPushIsRefused(t *testing.T) {
 	git(t, dir, "rev-parse", "--verify", res.Branch)
 	git(t, remote, "rev-parse", "--verify", res.Branch)
 }
+
+// MAEL-450 : un git bloqué (push réseau qui ne répond pas, sous-processus qui garde la sortie ouverte)
+// rend la main peu après la limite de temps, au lieu de bloquer l'enregistrement et le verrou du site.
+func TestGitStopsSoonAfterDeadline(t *testing.T) {
+	fake := t.TempDir()
+	script := "#!/bin/sh\nsleep 6 &\nsleep 6\n"
+	if err := os.WriteFile(filepath.Join(fake, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", fake+string(os.PathListSeparator)+os.Getenv("PATH"))
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	p := &Publisher{Dir: t.TempDir()}
+	start := time.Now()
+	_, err := p.git(ctx, "push")
+	if err == nil {
+		t.Fatal("erreur attendue")
+	}
+	if d := time.Since(start); d > 4*time.Second {
+		t.Fatalf("git a rendu la main après %v", d)
+	}
+}

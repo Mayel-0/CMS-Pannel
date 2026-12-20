@@ -50,7 +50,7 @@ sudo systemctl stop panel
 scp /tmp/accounts-restaure.db <vm>:/tmp/ && ssh <vm> 'sudo install -o panel -g panel -m 600 /tmp/accounts-restaure.db /var/lib/panel/accounts.db && rm /tmp/accounts-restaure.db'
 sudo systemctl start panel
 ```
-Les sessions étant en mémoire, tout le monde se reconnecte. Supprimer ensuite la copie en clair sur le Mac. Essai réalisé : sauvegarde d'une base de test via `PANEL_SSH="sh -c"`, restauration (2 comptes retrouvés), mauvaise passphrase refusée sans fichier laissé, passphrase en `644` refusée.
+Les sessions sont dans la base : celles de la sauvegarde encore valides (moins de 8 h, compte non réémis) restent ouvertes, les autres doivent se reconnecter. Supprimer ensuite la copie en clair sur le Mac. Essai réalisé : sauvegarde d'une base de test via `PANEL_SSH="sh -c"`, restauration (2 comptes retrouvés), mauvaise passphrase refusée sans fichier laissé, passphrase en `644` refusée.
 
 ## Serveur
 Voir `docs/nginx-panel.conf.example` (domaine `edit.mael-llado.com`) :
