@@ -16,13 +16,14 @@ import (
 )
 
 const manifest = `{"schemaVersion":1,"pages":[
- {"id":"accueil","label":"Accueil","file":"accueil.json","schema":"schema/accueil.schema.json","url":"/"}]}`
+ {"id":"accueil","label":"Accueil","file":"accueil.json","schema":"schema/accueil.schema.json","url":"/"},
+ {"id":"produits","label":"Produits","file":"accueil.json","schema":"schema/accueil.schema.json","catalogue":true}]}`
 
 const accueilSchema = `{"type":"object","additionalProperties":false,"required":["titre"],
  "properties":{"titre":{"type":"string","minLength":1,"maxLength":20},
  "photo":{"type":"string","x-widget":"image"}}}`
 
-func setup(t *testing.T) (http.Handler, string) {
+func setup(t *testing.T, opts ...Option) (http.Handler, string) {
 	t.Helper()
 	root := t.TempDir()
 	write := func(p, c string) {
@@ -42,7 +43,7 @@ func setup(t *testing.T) (http.Handler, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := New(func(*http.Request) (store.ContentStore, bool) { return st, true })
+	h := New(func(*http.Request) (store.ContentStore, bool) { return st, true }, opts...)
 	return h, root
 }
 
@@ -77,7 +78,7 @@ func TestGetSiteAddsNameAndContactFromPanelConfig(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "Croustill' Pizza" || got.Contact != "m@example.fr" || len(got.Pages) != 1 {
+	if got.Name != "Croustill' Pizza" || got.Contact != "m@example.fr" || len(got.Pages) != 2 {
 		t.Errorf("réponse %s", rec.Body)
 	}
 }
@@ -333,5 +334,38 @@ func TestNoRollbackRouteIsExposed(t *testing.T) {
 				t.Errorf("%s %s : code %d", method, target, rec.Code)
 			}
 		}
+	}
+}
+
+func TestGetSiteKeepsCatalogueFlag(t *testing.T) {
+	h, _ := setup(t)
+	var got struct {
+		Pages []struct {
+			ID        string `json:"id"`
+			Catalogue bool   `json:"catalogue"`
+		} `json:"pages"`
+	}
+	if err := json.Unmarshal(do(h, "GET", "/api/site", "").Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pages) != 2 || got.Pages[0].Catalogue || !got.Pages[1].Catalogue {
+		t.Fatalf("pages = %+v", got.Pages)
+	}
+}
+
+func TestAfterSaveRunsOnlyWhenThePageIsSaved(t *testing.T) {
+	var calls []string
+	h, _ := setup(t, WithAfterSave(func(_ *http.Request, id string) { calls = append(calls, id) }))
+	if rec := do(h, "PUT", "/api/pages/accueil", `{"titre":42}`); rec.Code != 422 {
+		t.Fatalf("code %d", rec.Code)
+	}
+	if len(calls) != 0 {
+		t.Fatalf("appelée sur un refus : %v", calls)
+	}
+	if rec := do(h, "PUT", "/api/pages/accueil", `{"titre":"Nouveau"}`); rec.Code != 200 {
+		t.Fatalf("code %d", rec.Code)
+	}
+	if len(calls) != 1 || calls[0] != "accueil" {
+		t.Fatalf("appels = %v", calls)
 	}
 }

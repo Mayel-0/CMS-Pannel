@@ -86,6 +86,7 @@ func main() {
 		}
 		return info
 	})}
+	apiOpts = append(apiOpts, renderOption(reg))
 	if pub := publishingFromEnv(reg, mailer); pub.enabled() {
 		apiOpts = append(apiOpts, pub.option(), pub.historyOption())
 	}

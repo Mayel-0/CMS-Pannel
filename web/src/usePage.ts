@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { getPage, savePage, type PageData } from './api'
+import { fillAuto } from './produits'
 import { UnsavedContext } from './unsaved'
 import { edit, redo as redoDraft, startDraft, undo as undoDraft } from './undo'
 
@@ -64,9 +65,13 @@ export function usePage(id: string | null, csrf: string) {
   async function submit() {
     if (!id || page.state !== 'ok' || save.kind === 'saving') return
     setSave({ kind: 'saving' })
+    // Adresses et identifiants des éléments ajoutés : posés maintenant, puis fixes.
+    const filled = fillAuto(page.data.schema, content)
     try {
-      await savePage(id, content, csrf)
-      setPage({ state: 'ok', data: { ...page.data, content } })
+      await savePage(id, filled, csrf)
+      // Même contenu, adresses en plus : pas une étape d’annulation (sauf si le client a retapé entre-temps).
+      setDraft((d) => (d.value === content ? { ...d, value: filled } : d))
+      setPage({ state: 'ok', data: { ...page.data, content: filled } })
       setSave({ kind: 'ok', at: new Date() })
     } catch (e) {
       // Le serveur dit lui-même quand l'erreur a été transmise à Maël : ne rien ajouter (sinon la phrase apparaît deux fois).

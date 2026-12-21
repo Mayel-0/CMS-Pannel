@@ -17,6 +17,8 @@ const DESSINS = {
   alerte: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></>,
   retour: <path d="m14.5 6-6 6 6 6" />,
   chevron: <path d="m9.5 6 6 6-6 6" />,
+  haut: <path d="m6 14.5 6-6 6 6" />,
+  bas: <path d="m6 9.5 6 6 6-6" />,
   dehors: <path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   annuler: <><path d="M8.5 5 4 9.5 8.5 14" /><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3" /></>,
   ordi: <><rect x="3" y="4.5" width="18" height="12" rx="1.5" /><path d="M8.5 20h7M12 16.5V20" /></>,

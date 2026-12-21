@@ -20,6 +20,10 @@ export type Schema = {
   'x-groupe'?: string // groupe (déclaré sur l'objet parent) qui rassemble ce champ avec d'autres
   'x-choix'?: Choix // valeur choisie dans une liste d'une autre page (ex. les pizzas)
   readOnly?: boolean // non modifiable une fois rempli (ex. adresse de page déjà en ligne)
+  'x-auto'?: string // valeur créée depuis cette clé sœur au 1er enregistrement (adresse), jamais affichée
+  'x-emplacements'?: string[] // catalogue : champ affiché seulement pour ces emplacements de catégorie
+  'x-catalogue'?: boolean // page « Produits » : catégories + produits (catalogue.ts)
+  'x-enumCourts'?: Record<string, string> // libellé court d'une valeur, dans une phrase (« la carte »)
   uniqueItems?: boolean
   maxItems?: number
 }
@@ -28,7 +32,8 @@ export type Schema = {
 export type Groupe = { title: string; description?: string; 'x-icone'?: string; 'x-niveau'?: 'essentiel' | 'plus' }
 
 // `liste` de la page `page` : chaque élément donne une option (valeur `valeur`, libellé `nom`).
-export type Choix = { page: string; liste: string; valeur: string; nom: string; feminin?: boolean }
+// `emplacement` (page catalogue) : seulement les produits des catégories posées à cet emplacement du site.
+export type Choix = { page: string; liste: string; valeur: string; nom: string; feminin?: boolean; emplacement?: string }
 
 // Section du panneau : une propriété de 1er niveau, ou un groupe de plusieurs (`x-groupes` à la racine).
 export type Section = { id: string; title: string; description?: string; icone?: string; plus: boolean; members: [string, Schema][] }

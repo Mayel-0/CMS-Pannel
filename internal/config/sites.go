@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -16,7 +17,10 @@ import (
 
 var siteIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
-const maxNameRunes = 80 // nom affiché dans l'en-tête du panel
+const (
+	maxNameRunes  = 80 // nom affiché dans l'en-tête du panel
+	maxRenderArgs = 8  // commande de pré-rendu : programme + arguments
+)
 
 // Site décrit un site client géré par le panel.
 type Site struct {
@@ -29,6 +33,9 @@ type Site struct {
 	Remote string `yaml:"remote"`
 	// Name : nom du client affiché dans l'en-tête du panel (optionnel).
 	Name string `yaml:"name"`
+	// Render : commande lancée après chaque enregistrement pour refaire les pages HTML du site
+	// (ex. [node, /var/www/site/prerendu.mjs, /var/www/site]). Exécutée sans shell ; vide = rien.
+	Render []string `yaml:"render"`
 }
 
 // Registry est l'ensemble des sites connus, en lecture seule après Load.
@@ -116,7 +123,29 @@ func validate(s Site) error {
 	if s.Domain == "" {
 		return fmt.Errorf("domain manquant pour %q", s.ID)
 	}
+	if err := validateRender(s.Render); err != nil {
+		return err
+	}
 	return validateName(s.Name)
+}
+
+// validateRender : programme en chemin absolu (aucune recherche dans PATH), arguments non vides.
+func validateRender(cmd []string) error {
+	if len(cmd) == 0 {
+		return nil
+	}
+	if len(cmd) > maxRenderArgs {
+		return fmt.Errorf("render : %d éléments au plus", maxRenderArgs)
+	}
+	if !filepath.IsAbs(cmd[0]) {
+		return fmt.Errorf("render : le programme doit être un chemin absolu : %q", cmd[0])
+	}
+	for _, a := range cmd {
+		if strings.TrimSpace(a) == "" || strings.ContainsRune(a, 0) {
+			return fmt.Errorf("render : argument vide ou invalide")
+		}
+	}
+	return nil
 }
 
 func validateName(name string) error {

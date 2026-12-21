@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ChoiceList } from './ChoiceField'
+import { ChoiceList, ChoiceSelect } from './ChoiceField'
 import { Icone, type NomIcone } from './icones'
 import { ImageField } from './ImageField'
 import { complementOf, counterText, isAbsolute, isFilled, isPlus, kindOf, valueAt, type Groupe, type Schema } from './schema'
@@ -23,6 +23,7 @@ export function FormField({ name, path = name, schema, value, onChange }: Props)
   if (schema['x-widget'] === 'image') return <ImageField label={label} path={path} schema={schema} value={value} onChange={onChange} />
   if (kind === 'object') return <Fields path={path} schema={schema} value={value} onChange={onChange} group={label} />
   if (kind === 'array') return <ListField label={label} path={path} schema={schema} value={value} onChange={onChange} />
+  if (schema['x-choix']) return <ChoiceSelect label={label} path={path} schema={schema} value={value} onChange={onChange} />
   return <Leaf label={label} path={path} kind={kind} schema={schema} value={value} onChange={onChange} />
 }
 
@@ -46,7 +47,8 @@ export function Fields({ path, schema, value, onChange, group }: FieldsProps) {
   }, [revealed])
 
   const page = useContext(PageValues)
-  const entries = Object.entries(schema.properties ?? {})
+  // `x-auto` (adresse, identifiant) : créée au 1er enregistrement, jamais montrée au client.
+  const entries = Object.entries(schema.properties ?? {}).filter(([, s]) => !s['x-auto'])
   const childPath = (key: string) => (path ? `${path}.${key}` : key)
   const open = (key: string) => isFilled(obj[key]) || revealed.has(key)
   // Condition `x-si` : clé sœur (révélable par son bouton Ajouter) ou chemin absolu dans la page.

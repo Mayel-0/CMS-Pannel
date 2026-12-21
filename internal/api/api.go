@@ -31,6 +31,8 @@ type page struct {
 	File   string `json:"file"`
 	Schema string `json:"schema"`
 	URL    string `json:"url,omitempty"`
+	// Catalogue : page affichée comme une liste de produits (Produits), à part des autres pages.
+	Catalogue bool `json:"catalogue,omitempty"`
 }
 
 type siteManifest struct {
@@ -57,17 +59,27 @@ type SiteInfo struct {
 // InfoFunc renvoie les informations du site du compte connecté.
 type InfoFunc func(r *http.Request) SiteInfo
 
+// AfterSaveFunc est appelée après chaque page enregistrée (ex. refaire les pages HTML du site).
+// Elle ne doit jamais faire échouer l'enregistrement : la page est déjà en ligne.
+type AfterSaveFunc func(r *http.Request, pageID string)
+
 type handler struct {
-	resolve SiteResolver
-	publish PublishFunc
-	alert   AlertFunc
-	history HistoryFunc
-	info    InfoFunc
+	resolve   SiteResolver
+	afterSave AfterSaveFunc
+	publish   PublishFunc
+	alert     AlertFunc
+	history   HistoryFunc
+	info      InfoFunc
 }
 
 // WithSiteInfo ajoute le nom du client et l'adresse de contact à GET /api/site.
 func WithSiteInfo(f InfoFunc) Option {
 	return func(h *handler) { h.info = f }
+}
+
+// WithAfterSave ajoute une action après chaque enregistrement réussi.
+func WithAfterSave(f AfterSaveFunc) Option {
+	return func(h *handler) { h.afterSave = f }
 }
 
 // WithHistory active GET /api/history. Il n'existe aucune route de retour arrière : la restauration est réservée à Maël.
@@ -214,6 +226,7 @@ func (h *handler) putPage(w http.ResponseWriter, r *http.Request, st store.Conte
 			serverError(w, "écriture", err)
 			return
 		}
+		h.saved(r, p.ID)
 		writeJSON(w, http.StatusOK, map[string]string{"message": "Page enregistrée."})
 		return
 	}
@@ -248,7 +261,14 @@ func (h *handler) publishPage(w http.ResponseWriter, r *http.Request, st store.C
 		h.refuse(w, r, p.ID, fmt.Errorf("copie du site : %w", err))
 		return
 	}
+	h.saved(r, p.ID)
 	writeJSON(w, http.StatusOK, map[string]string{"message": "Page enregistrée."})
+}
+
+func (h *handler) saved(r *http.Request, pageID string) {
+	if h.afterSave != nil {
+		h.afterSave(r, pageID)
+	}
 }
 
 func uniqueRefs(content []byte) []string {

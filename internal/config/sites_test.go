@@ -73,3 +73,23 @@ func TestLoadNameAndContact(t *testing.T) {
 		t.Errorf("name = %q, contact = %q", s.Name, reg.Contact())
 	}
 }
+
+func TestLoadRender(t *testing.T) {
+	dir := t.TempDir()
+	site := "sites:\n  - id: a\n    dir: " + dir + "\n    domain: a.fr\n"
+	reg, err := Load(write(t, site+"    render: [/usr/bin/node, /var/www/a/prerendu.mjs, /var/www/a]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := reg.Lookup("a"); len(s.Render) != 3 || s.Render[0] != "/usr/bin/node" {
+		t.Fatalf("Render = %v", s.Render)
+	}
+	for name, render := range map[string]string{
+		"programme relatif": "    render: [node, prerendu.mjs]\n",
+		"argument vide":     "    render: [/usr/bin/node, \"\"]\n",
+	} {
+		if _, err := Load(write(t, site+render)); err == nil || !strings.Contains(err.Error(), "render") {
+			t.Errorf("%s : erreur attendue, obtenu %v", name, err)
+		}
+	}
+}

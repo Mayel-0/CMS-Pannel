@@ -9,6 +9,8 @@ import { Preview, SizeToggle, type Active } from './Preview'
 import { UnsavedContext } from './unsaved'
 import { findSection, kindOf, sectionsOf, type Section } from './schema'
 import { messageOf, usePage, type Load, type SaveState } from './usePage'
+import { Catalogue } from './Catalogue'
+import { isCatalogue } from './produits'
 
 type Props = { csrf: string; email?: string; onLogout?: () => void }
 type View = 'edit' | 'history'
@@ -126,7 +128,9 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
   const openPage = (id: string) => guard(() => { setView('edit'); setCurrent(id) })
   // Ouvrir une section fait défiler l'aperçu jusqu'à elle (chemin de section, sans étiquette).
   const openSection = (id: string | null, path?: string) => { setSection(id); setActive(path ? { path, label: '' } : null) }
-  const pick = (path: string) => { setPane('modifier'); setSection(path.split('.')[0]); setPending(path) }
+  const catalogue = page.state === 'ok' && isCatalogue(page.data.schema)
+  // Catalogue : « produits.12.nom » ouvre la fiche n° 12 ; ailleurs, la partie de 1er niveau.
+  const pick = (path: string) => { setPane('modifier'); setSection(path.split('.').slice(0, catalogue ? 2 : 1).join('.')); setPending(path) }
   const size = <SizeToggle mobile={mobile} onChange={setMobile} />
   const history = { canUndo: editing && canUndo, canRedo: editing && canRedo, onUndo: undo, onRedo: redo }
   const pageLabel = current === GLOBAL_PAGE ? GLOBAL_LABEL : page.state === 'ok' ? page.data.label : ''
@@ -166,6 +170,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
                 {current === null ? <EmptyPage contact={contact} />
                   : page.state === 'loading' ? <Skeleton />
                   : page.state === 'error' ? <p role="alert" className="erreur-champ panneau__dedans">{page.message}</p>
+                  : catalogue ? <Catalogue data={page.data} content={content} pages={pages} view={section} onView={setSection} onChange={update} />
                   : <PageForm data={page.data} label={pageLabel} content={content} section={section} onSection={openSection}
                       onChange={update} onActive={setActive} onHover={setHover} contact={contact}
                       onGlobal={hasGlobal && current !== GLOBAL_PAGE ? () => openPage(GLOBAL_PAGE) : undefined} />}

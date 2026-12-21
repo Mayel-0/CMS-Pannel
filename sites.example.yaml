@@ -6,6 +6,8 @@ sites:
     dir: /var/www/krusty-pizza   # contient content/ et uploads/
     domain: krusty-pizza.example
     name: Krusty Pizza            # nom affiché dans l'en-tête du panel (optionnel)
+    # Pré-rendu après chaque enregistrement (optionnel) : programme en chemin absolu, sans shell.
+    # render: [/usr/bin/node, /var/www/krusty-pizza/prerendu.mjs, /var/www/krusty-pizza, https://krusty-pizza.example]
     # Publication Git (optionnel) : clone de travail DISTINCT du dossier servi.
     # repo: /var/lib/cms/krusty-pizza.git-work
     # remote: https://github.com/Mayel-0/krusty-pizza.git   # jeton : CMS_GIT_TOKEN

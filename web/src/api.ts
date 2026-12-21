@@ -63,7 +63,8 @@ async function get<T>(path: string): Promise<T> {
   return data as T
 }
 
-export type ManifestPage = { id: string; label: string; url?: string }
+// catalogue : la page « Produits », ouverte par son propre bouton, à part des pages.
+export type ManifestPage = { id: string; label: string; url?: string; catalogue?: boolean }
 // name et contact : configuration du panel (sites.yaml), absents si non renseignés.
 export type Site = { pages: ManifestPage[]; name?: string; contact?: string }
 export type PageData = { id: string; label: string; url?: string; schema: import('./schema').Schema; content: unknown }

@@ -96,7 +96,9 @@ type Props = StateProps & HistoryProps & {
 
 export function EditorHeader(p: Props) {
   const hasGlobal = p.pages.some((pg) => pg.id === GLOBAL_PAGE)
-  const choices = p.pages.filter((pg) => pg.id !== GLOBAL_PAGE)
+  const catalogue = p.pages.find((pg) => pg.catalogue)
+  const choices = p.pages.filter((pg) => pg.id !== GLOBAL_PAGE && !pg.catalogue)
+  const onCatalogue = catalogue !== undefined && p.current === catalogue.id
   const canCancel = p.canEdit && p.changes > 0 && p.save.kind !== 'saving'
 
   return (
@@ -107,11 +109,17 @@ export function EditorHeader(p: Props) {
       </div>
       <div className="entete__page">
         <label htmlFor="choix-page">Page</label>
-        <select id="choix-page" className="select-sombre" value={p.current ?? ''} onChange={(e) => p.onPage(e.target.value)}>
-          {p.current === null && <option value="">— Choisir —</option>}
+        <select id="choix-page" className="select-sombre" value={onCatalogue ? '' : p.current ?? ''} onChange={(e) => e.target.value && p.onPage(e.target.value)}>
+          {(p.current === null || onCatalogue) && <option value="">— Choisir —</option>}
           {choices.map((pg) => <option key={pg.id} value={pg.id}>{pg.label}</option>)}
           {hasGlobal && <option value={GLOBAL_PAGE}>{GLOBAL_LABEL}</option>}
         </select>
+        {catalogue && (
+          <button type="button" className="bouton-sombre bouton-sombre--cadre entete__produits" aria-pressed={onCatalogue}
+            onClick={() => p.onPage(catalogue.id)}>
+            <Icone nom="etiquette" /><span>{catalogue.label}</span>
+          </button>
+        )}
       </div>
       <div className="entete__droite">
         {!p.narrow && (

@@ -311,6 +311,36 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
 .dialogue__actions { display: flex; flex-wrap: wrap; gap: var(--e-3); justify-content: flex-end; }
 .bouton-plein { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--e-5); border: 0; border-radius: var(--r-bouton); background: var(--etabli); color: #fff; font-weight: 700; }
 
+/* ---------- Produits (v1.4) : liste filtrée, fiche, catégories ---------- */
+.entete__produits[aria-pressed="true"] { background: var(--plan); color: var(--etabli); border-color: var(--plan); }
+.entete__produits[aria-pressed="true"] .i .a { fill: var(--oeillet-detail); }
+.onglets { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: 0 0 var(--e-4); }
+.onglets button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--e-3); border: 1px solid var(--bord-champ); border-radius: var(--r-pastille); background: var(--papier); color: var(--encre); font-weight: 600; }
+.onglets button span { font-size: var(--t-0); color: var(--encre-doux); font-variant-numeric: tabular-nums; }
+.onglets button[aria-pressed="true"] { background: var(--etabli); border-color: var(--etabli); color: #fff; }
+.onglets button[aria-pressed="true"] span { color: var(--metre); }
+.produits { list-style: none; margin: var(--e-4) 0 0; padding: 0; display: grid; gap: var(--e-2); }
+.produit { display: flex; align-items: center; gap: var(--e-2); }
+.produit__ouvrir {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--e-3);
+  align-items: center; padding: var(--e-2) var(--e-3); border: 1px solid var(--filet); border-radius: var(--r-etiquette); background: var(--papier); box-shadow: var(--ombre-pose); color: var(--encre); text-align: left;
+}
+.produit__ouvrir:hover { border-color: var(--bord-champ); }
+.produit__ouvrir img, .produit__vide { grid-row: span 2; width: 48px; height: 48px; border-radius: var(--r-champ); object-fit: cover; }
+.produit__vide { display: grid; place-items: center; background: var(--oeillet); color: var(--etabli); }
+.produit__vide .i .a { fill: var(--oeillet-detail); }
+.produit__nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.produit__infos { grid-column: 2; font-size: var(--t-1); color: var(--encre-doux); }
+.produit__masque { color: var(--erreur); }
+.produit__prix { grid-row: 1 / span 2; grid-column: 3; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.produit__ordre { display: flex; flex-direction: column; gap: 2px; }
+.icone-bouton { display: grid; place-items: center; width: 36px; height: 30px; border: 1px solid var(--bord-champ); border-radius: var(--r-champ); background: var(--papier); color: var(--encre); }
+.icone-bouton:disabled { opacity: .4; cursor: not-allowed; }
+.icone-bouton .i { width: 18px; height: 18px; }
+.groupe__actions { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.groupe__actions .bouton-clair:disabled { opacity: .5; cursor: not-allowed; }
+.dialogue__liste { margin: calc(var(--e-3) * -1) 0 var(--e-5); padding-left: 1.2em; color: var(--encre); }
+
 /* ---------- Versions enregistrées ---------- */
 .versions { max-width: 48rem; margin: 0 auto; padding: var(--e-6) var(--e-5) var(--e-7); }
 .versions h1 { margin: 0 0 var(--e-5); font: 700 var(--t-5)/1.15 var(--f-titre); font-stretch: 92%; }
@@ -366,6 +396,7 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
   .select-sombre { width: 100%; max-width: none; }
   .entete__droite { margin-left: 0; }
   .menu__texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .entete__produits span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .corps { grid-template-columns: minmax(0, 1fr); } /* sans minmax, la colonne prend la largeur minimale du panneau (fiche pizza à 360 px : 16 px de trop) */
   .corps[data-vue="modifier"] .apercu, .corps[data-vue="apercu"] .panneau { display: none; }
   .panneau { border-right: 0; }
