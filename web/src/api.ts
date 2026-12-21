@@ -64,7 +64,8 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export type ManifestPage = { id: string; label: string; url?: string }
-export type Site = { pages: ManifestPage[] }
+// name et contact : configuration du panel (sites.yaml), absents si non renseignés.
+export type Site = { pages: ManifestPage[]; name?: string; contact?: string }
 export type PageData = { id: string; label: string; url?: string; schema: import('./schema').Schema; content: unknown }
 
 export const getSite = () => get<Site>('/api/site')

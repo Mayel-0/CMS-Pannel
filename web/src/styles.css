@@ -27,6 +27,7 @@
   --plan:          #F0F2EA; /* fond du panneau, réchauffé vers l'olive (teinte 75°, 24 % de saturation : pas un crème). Encre 14,7:1, encre douce 7,2:1 */
   --plan-2:        #E4E8DC; /* survols du panneau (encre douce 6,5:1) */
   --oeillet:       #FBF3D5; /* jaune très pâle derrière les icônes de parties (icône 11,4:1) */
+  --oeillet-detail: #D99410; /* détail jaune des icônes posées sur --oeillet : 2,3:1 au lieu de 1,6:1 avec --metre (MAEL-455) */
   --papier:        #FFFFFF; /* étiquettes de section et champs : ce qu'on remplit est blanc */
   --filet:         #CAD6CF; /* séparateurs décoratifs uniquement */
   --table:         #E3E8E5; /* fond autour du cadre d'aperçu */
@@ -97,7 +98,9 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   color: #fff; background: var(--etabli) var(--perfore); background-size: 14px 14px;
 }
 .entete :focus-visible, .pied :focus-visible, .toast :focus-visible, .connexion__etabli :focus-visible { outline-color: var(--metre); }
-.entete__site { display: flex; align-items: center; gap: var(--e-3); padding-right: var(--e-4); border-right: 1px solid var(--etabli-trait); }
+.entete__site { display: flex; min-width: 0; align-items: center; gap: var(--e-3); padding-right: var(--e-4); border-right: 1px solid var(--etabli-trait); }
+/* Nom du client (sites.yaml) : coupé par « … » au-delà de 24 caractères environ, nom entier au survol (title). */
+.entete__client { min-width: 0; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-1); color: var(--etabli-texte); }
 .entete__page { display: flex; align-items: center; gap: var(--e-2); min-width: 0; }
 .entete__page label { font-size: var(--t-1); color: var(--etabli-texte); }
 .select-sombre {
@@ -174,6 +177,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .etiquette:hover { border-color: var(--bord-champ); transform: translateX(2px); }
 .etiquette__oeillet { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--oeillet); color: var(--etabli); }
 .etiquette__oeillet .i { width: 22px; height: 22px; }
+.etiquette__oeillet .i .a { fill: var(--oeillet-detail); }
 .etiquette__nom { font: 650 var(--t-3)/1.2 var(--f-titre); font-stretch: 94%; }
 .etiquette__aide { grid-column: 2; font-size: var(--t-1); line-height: 1.35; color: var(--encre-doux); }
 .etiquette > .i:last-child { grid-row: 1 / span 2; grid-column: 3; color: var(--encre-doux); }
@@ -350,6 +354,7 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
 @container app (max-width: 1279px) {
   .corps { grid-template-columns: 360px 1fr; }
   .etat__long { display: none; }
+  .entete__client { display: none; }
 }
 
 /* ---------- Moins de 900 px : une colonne, actions sous le pouce ---------- */
@@ -361,7 +366,7 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
   .select-sombre { width: 100%; max-width: none; }
   .entete__droite { margin-left: 0; }
   .menu__texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .corps { grid-template-columns: 1fr; }
+  .corps { grid-template-columns: minmax(0, 1fr); } /* sans minmax, la colonne prend la largeur minimale du panneau (fiche pizza à 360 px : 16 px de trop) */
   .corps[data-vue="modifier"] .apercu, .corps[data-vue="apercu"] .panneau { display: none; }
   .panneau { border-right: 0; }
   .panneau__dedans { padding: var(--e-5) var(--e-4) var(--e-7); }
@@ -388,3 +393,5 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
   :root { --m-court: 0ms; --m-moyen: 0ms; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.alerte__actions { display: flex; flex-wrap: wrap; gap: var(--e-2); }

@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ChoiceList } from './ChoiceField'
 import { Icone, type NomIcone } from './icones'
 import { ImageField } from './ImageField'
-import { complementOf, counterText, isFilled, isPlus, kindOf, type Schema } from './schema'
+import { complementOf, counterText, isAbsolute, isFilled, isPlus, kindOf, valueAt, type Groupe, type Schema } from './schema'
 
 // `path` : chemin du champ dans le JSON de la page (« hero.titre »), repris par l'attribut data-cms du site.
 type Props = { name: string; path?: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }
@@ -12,6 +13,9 @@ const PLUS_LISTE = 3 // le résumé de « Plus de réglages » cite les 3 premie
 
 // Icône de la section ouverte, reprise par les listes vides (règle G7).
 export const SectionIcon = createContext<NomIcone>('etiquette')
+
+// Contenu de toute la page en cours : lu par les `x-si` absolus (« /messenger »), qui visent une autre partie.
+export const PageValues = createContext<unknown>(null)
 
 export function FormField({ name, path = name, schema, value, onChange }: Props) {
   const kind = kindOf(schema)
@@ -41,17 +45,24 @@ export function Fields({ path, schema, value, onChange, group }: FieldsProps) {
     toFocus.current = null
   }, [revealed])
 
+  const page = useContext(PageValues)
   const entries = Object.entries(schema.properties ?? {})
+  const childPath = (key: string) => (path ? `${path}.${key}` : key)
   const open = (key: string) => isFilled(obj[key]) || revealed.has(key)
-  const shown = entries.filter(([, s]) => !s['x-si'] || open(s['x-si']))
+  // Condition `x-si` : clé sœur (révélable par son bouton Ajouter) ou chemin absolu dans la page.
+  const holds = (cond: string) => (isAbsolute(cond) ? isFilled(valueAt(page, cond.slice(1))) : open(cond))
+  const shown = entries.filter(([, s]) => !s['x-si'] || holds(s['x-si']))
   const asked = (key: string, s: Schema) => Boolean(s['x-ajouter']) && kindOf(s) !== 'array' && !open(key)
   const visible = shown.filter(([k, s]) => !asked(k, s))
   const render = ([key, sub]: [string, Schema]) => (
-    <FormField key={key} name={key} path={`${path}.${key}`} schema={sub} value={obj[key]} onChange={(v) => onChange({ ...obj, [key]: v })} />
+    <FormField key={key} name={key} path={childPath(key)} schema={sub} value={obj[key]} onChange={(v) => onChange({ ...obj, [key]: v })} />
   )
-  const essentials = visible.filter(([k, s]) => !isPlus(k, s)).map(render)
+  const essentials = grouped(visible.filter(([k, s]) => !isPlus(k, s)), schema['x-groupes'], render)
   const plus = visible.filter(([k, s]) => isPlus(k, s))
-  const todo = plus.filter(([k, s]) => { const c = complementOf(k, s); return c && isFilled(obj[c]) && !isFilled(obj[k]) }).length
+  const todo = plus.filter(([k, s]) => {
+    const c = complementOf(k, s)
+    return c && isFilled(isAbsolute(c) ? valueAt(page, c.slice(1)) : obj[c]) && !isFilled(obj[k])
+  }).length
   const buttons = shown.filter(([k, s]) => asked(k, s)).map(([key, sub]) => (
     <AddButton key={key} text={sub['x-ajouter']!} help={sub.description}
       onClick={() => { toFocus.current = `${path}.${key}`; setRevealed(new Set([...revealed, key])) }} />
@@ -72,6 +83,25 @@ export function Fields({ path, schema, value, onChange, group }: FieldsProps) {
       {essentials}{buttons}{more}
     </fieldset>
   )
+}
+
+// Champs d'un même `x-groupe` posés ensemble dans un cadre légendé, à la place du premier d'entre eux.
+function grouped(entries: [string, Schema][], groupes: Record<string, Groupe> | undefined, render: (e: [string, Schema]) => ReactNode): ReactNode[] {
+  const placed = new Set<string>()
+  return entries.flatMap((entry): ReactNode[] => {
+    const g = entry[1]['x-groupe']
+    const def = g ? groupes?.[g] : undefined
+    if (!g || !def) return [render(entry)]
+    if (placed.has(g)) return []
+    placed.add(g)
+    return [
+      <fieldset key={`groupe:${g}`} className="groupe">
+        <legend>{def.title}</legend>
+        {def.description && <p className="champ__aide">{def.description}</p>}
+        {entries.filter(([, s]) => s['x-groupe'] === g).map(render)}
+      </fieldset>,
+    ]
+  })
 }
 
 function AddButton({ text, help, onClick }: { text: string; help?: string; onClick: () => void }) {
@@ -124,6 +154,7 @@ function ListField({ label, path, schema, value, onChange }: Omit<Props, 'name'>
   const list = Array.isArray(value) ? value : []
   const item = schema.items ?? { type: 'string' as const }
   const blocks = kindOf(item) === 'object' && item['x-widget'] !== 'image'
+  if (item['x-choix']) return <ChoiceList label={label} path={path ?? ''} schema={schema} value={value} onChange={onChange} />
   const add = (
     <button type="button" className="ajouter" onClick={() => onChange([...list, emptyValue(item)])}>
       <Icone nom="plus" />{schema['x-ajouter'] ?? `Ajouter à « ${label} »`}
@@ -189,6 +220,8 @@ type LeafProps = { label: string; path?: string; kind: Schema['type']; schema: S
 
 function Leaf({ label, path, kind, schema, value, onChange }: LeafProps) {
   const id = useId()
+  // Lecture seule : seulement si le champ était déjà rempli à l'ouverture (un nouvel élément reste à nommer).
+  const [locked] = useState(() => schema.readOnly === true && isFilled(value))
   const hintId = `${id}-aide`
   const counterId = `${id}-compteur`
   const text = typeof value === 'string' ? value : ''
@@ -239,7 +272,7 @@ function Leaf({ label, path, kind, schema, value, onChange }: LeafProps) {
     )
   }
 
-  const common = { id, value: text, maxLength: schema.maxLength, 'aria-describedby': describedBy }
+  const common = { id, value: text, maxLength: schema.maxLength, readOnly: locked, 'aria-describedby': describedBy }
   const longText = schema['x-widget'] === 'textarea' || (schema.maxLength ?? 0) > LONG_TEXT
   if (longText) return wrap(<textarea {...common} rows={3} onChange={(e) => onChange(e.target.value)} />)
   return wrap(<input {...common} type={inputType(schema)} onChange={(e) => onChange(e.target.value)} />)

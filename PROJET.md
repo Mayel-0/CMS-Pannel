@@ -20,7 +20,8 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - En cours : correctif `internal/publish` (commit à faire par Basile)
 - Fait, à commiter : v1.2 serveur (MAEL-450) : miniatures des images d'origine, assets gzip + cache 1 an, git borné après la limite, arrêt propre, sessions gardées dans `accounts.db`, journal d'enregistrement
 - Fait, à commiter : v1.2 « Établi » intégrée dans `web/` (MAEL-452) : en-tête vert + Enregistrer jaune/« Enregistré », Menu, étiquettes de parties avec icônes (`web/src/icones.tsx`), Plus de réglages, champs masqués, compteur à 80 %, pied mobile, connexion, échec, toast, état vide ; polices dans `web/src/fonts/` ; règles d'affichage dans `web/src/schema.ts` + `FormField.tsx` ; marqueurs décrits dans `docs/METHODO-SITE-DYNAMIQUE.md`
-- À faire : retours de Maël sur la v1.2 en ligne ; écarts listés dans MAEL-452 (vedettes en listes de pizzas, regroupement des Infos du site, groupe « Repères sur la carte »)
+- Fait, à commiter : v1.3 (MAEL-455) : nom du client dans l'en-tête et adresse « Écrire à Maël » lus dans `sites.yaml` (`name`, `contact`) et renvoyés par `/api/site` ; groupes `x-groupes`/`x-groupe`, `x-si` absolu (`/chemin`), listes `x-choix` (`web/src/ChoiceField.tsx`), `readOnly` ; « depuis 14 h 32 » lu dans l'historique (heure de Paris) ; nombre de modifications dans le dialogue de départ ; détail jaune des icônes `--oeillet-detail` ; correctif 360 px (`minmax(0, 1fr)`)
+- À faire : ajouter `contact:` et `name:` au `sites.yaml` du serveur à la mise en ligne v1.3 (sans eux, ni nom ni bouton, rien ne casse)
 
 - Mise en ligne v1.2 préparée (Hector, MAEL-453) : `~/cms/v12/maj-cms-v12.sh` sur server-pro, à lancer par Maël (sudo) ; binaire + manifest + 3 schémas, sauvegarde `/root/maj-cms-v12-<date>` avec accounts.db, retour arrière auto ; site non redéployé (inchangé)
 
@@ -36,6 +37,7 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - 2026-12-20 · Panneau réchauffé : `--plan` #F0F2EA, œillets jaune très pâle `--oeillet` #FBF3D5 (AA vérifié) · demandé par Maël (Paul, MAEL-452)
 
 ## À valider
+- 2026-12-21 · Noms des marqueurs v1.3 (`x-groupes`, `x-groupe`, `x-choix`, `readOnly`, `x-si` en `/chemin`) ; jaune du détail sur l'œillet `#D99410` (2,3:1 au lieu de 1,6:1) ; nom du client masqué sous 1280 px comme la maquette (Paul, MAEL-455)
 
 ## Prochaine étape
-Commit (Basile) de MAEL-450 + MAEL-452 + `design/` de Léa, puis mise en ligne (Hector).
+Commit (Basile) de MAEL-455 (CMS-Pannel + 3 schémas Croustill'), puis mise en ligne v1.3 (Hector) avec `contact` et `name` dans `sites.yaml`.

@@ -4,14 +4,19 @@ package config
 import (
 	"bytes"
 	"fmt"
+	"net/mail"
 	"os"
 	"path/filepath"
 	"regexp"
+	"unicode"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
 
 var siteIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+
+const maxNameRunes = 80 // nom affiché dans l'en-tête du panel
 
 // Site décrit un site client géré par le panel.
 type Site struct {
@@ -22,12 +27,18 @@ type Site struct {
 	Repo string `yaml:"repo"`
 	// Remote : dépôt GitHub privé du client (URL ou nom de remote). Vide = pas de push.
 	Remote string `yaml:"remote"`
+	// Name : nom du client affiché dans l'en-tête du panel (optionnel).
+	Name string `yaml:"name"`
 }
 
 // Registry est l'ensemble des sites connus, en lecture seule après Load.
 type Registry struct {
-	sites map[string]Site
+	sites   map[string]Site
+	contact string
 }
+
+// Contact renvoie l'adresse proposée aux clients (« Écrire à Maël »), vide si non configurée.
+func (r *Registry) Contact() string { return r.contact }
 
 // Lookup renvoie le site d'un identifiant. L'identifiant doit venir du compte
 // authentifié, jamais d'un paramètre de la requête.
@@ -46,7 +57,9 @@ func (r *Registry) Sites() []Site {
 }
 
 type file struct {
-	Sites []Site `yaml:"sites"`
+	// Contact : adresse email affichée aux clients pour écrire à Maël (optionnel).
+	Contact string `yaml:"contact"`
+	Sites   []Site `yaml:"sites"`
 }
 
 // Load lit et valide un fichier sites.yaml.
@@ -64,7 +77,12 @@ func Load(path string) (*Registry, error) {
 	if len(f.Sites) == 0 {
 		return nil, fmt.Errorf("%s : aucun site déclaré", path)
 	}
-	reg := &Registry{sites: make(map[string]Site, len(f.Sites))}
+	if f.Contact != "" {
+		if a, err := mail.ParseAddress(f.Contact); err != nil || a.Address != f.Contact {
+			return nil, fmt.Errorf("%s : contact n'est pas une adresse email simple : %q", path, f.Contact)
+		}
+	}
+	reg := &Registry{sites: make(map[string]Site, len(f.Sites)), contact: f.Contact}
 	for i, s := range f.Sites {
 		if err := validate(s); err != nil {
 			return nil, fmt.Errorf("%s : site n°%d : %w", path, i+1, err)
@@ -97,6 +115,18 @@ func validate(s Site) error {
 	}
 	if s.Domain == "" {
 		return fmt.Errorf("domain manquant pour %q", s.ID)
+	}
+	return validateName(s.Name)
+}
+
+func validateName(name string) error {
+	if utf8.RuneCountInString(name) > maxNameRunes {
+		return fmt.Errorf("name dépasse %d caractères", maxNameRunes)
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return fmt.Errorf("name contient un caractère de contrôle")
+		}
 	}
 	return nil
 }

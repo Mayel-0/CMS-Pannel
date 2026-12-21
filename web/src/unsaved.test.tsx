@@ -40,7 +40,7 @@ describe('avertissement avant perte de données', () => {
     render(<App />)
     await edit()
     await userEvent.selectOptions(screen.getByLabelText('Page'), 'Contact')
-    expect(screen.getByRole('alertdialog').textContent).toMatch(/perdues/)
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/Votre modification n’est pas en ligne.*elle sera perdue/)
     await userEvent.click(screen.getByRole('button', { name: 'Rester sur la page' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect((screen.getByLabelText('Titre', { selector: 'input' }) as HTMLInputElement).value).toBe('Bonjour!')

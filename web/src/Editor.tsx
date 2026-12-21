@@ -1,13 +1,13 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { getSite, type PageData, type Site } from './api'
+import { getHistory, getSite, type PageData, type Site } from './api'
 import { CsrfContext } from './csrf'
 import { EditorHeader, GLOBAL_LABEL, GLOBAL_PAGE, SaveButton, SaveStatus, UndoRedo } from './EditorHeader'
-import { Fields, FormField, MoreSettings, SectionIcon } from './FormField'
+import { Fields, FormField, MoreSettings, PageValues, SectionIcon } from './FormField'
 import { History } from './History'
 import { Icone, iconeDeSection } from './icones'
 import { Preview, SizeToggle, type Active } from './Preview'
 import { UnsavedContext } from './unsaved'
-import { isPlus, kindOf, type Schema } from './schema'
+import { findSection, kindOf, sectionsOf, type Section } from './schema'
 import { messageOf, usePage, type Load, type SaveState } from './usePage'
 
 type Props = { csrf: string; email?: string; onLogout?: () => void }
@@ -42,6 +42,30 @@ function useToast(save: SaveState) {
   return shown
 }
 
+// Dernier enregistrement de chaque page, lu une fois dans l'historique (vide si l'historique est indisponible).
+function useLastSaves(save: SaveState, current: string | null) {
+  const [last, setLast] = useState<Record<string, Date>>({})
+  useEffect(() => {
+    let alive = true
+    getHistory()
+      .then(({ entries }) => {
+        if (!alive) return
+        const byPage: Record<string, Date> = {}
+        for (const e of entries) {
+          const d = new Date(e.date)
+          if (!Number.isNaN(d.getTime()) && !(byPage[e.page] > d)) byPage[e.page] = d
+        }
+        setLast(byPage)
+      })
+      .catch(() => undefined) // sans historique, l'état dit seulement « Tout est en ligne »
+    return () => { alive = false }
+  }, [])
+  useEffect(() => {
+    if (save.kind === 'ok' && current) setLast((l) => ({ ...l, [current]: save.at }))
+  }, [save])
+  return current ? last[current] : undefined
+}
+
 export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) {
   const [site, setSite] = useState<Load<Site>>({ state: 'loading' })
   const [current, setCurrent] = useState<string | null>(null)
@@ -53,6 +77,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
   const { guard } = useContext(UnsavedContext)
   const { page, content, changes, save, update, submit, discard, undo, redo, canUndo, canRedo } = usePage(current, csrf)
   const toast = useToast(save)
+  const lastSave = useLastSaves(save, current)
   const [active, setActive] = useState<Active>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [section, setSection] = useState<string | null>(null)
@@ -94,12 +119,13 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
   if (site.state === 'error') return <main className="attente"><p role="alert" className="erreur-champ">{site.message}</p></main>
 
   const pages = site.data.pages
+  const contact = site.data.contact
   const hasGlobal = pages.some((p) => p.id === GLOBAL_PAGE)
   const home = pages.find((p) => p.id === 'accueil')?.url ?? pages.find((p) => p.url)?.url
   const editing = view === 'edit' && page.state === 'ok'
   const openPage = (id: string) => guard(() => { setView('edit'); setCurrent(id) })
   // Ouvrir une section fait défiler l'aperçu jusqu'à elle (chemin de section, sans étiquette).
-  const openSection = (key: string | null) => { setSection(key); setActive(key ? { path: key, label: '' } : null) }
+  const openSection = (id: string | null, path?: string) => { setSection(id); setActive(path ? { path, label: '' } : null) }
   const pick = (path: string) => { setPane('modifier'); setSection(path.split('.')[0]); setPending(path) }
   const size = <SizeToggle mobile={mobile} onChange={setMobile} />
   const history = { canUndo: editing && canUndo, canRedo: editing && canRedo, onUndo: undo, onRedo: redo }
@@ -109,7 +135,8 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
     <CsrfContext.Provider value={csrf}>
       <div className="app">
         <EditorHeader
-          pages={pages} current={view === 'edit' ? current : null} email={email} changes={changes} save={save}
+          pages={pages} current={view === 'edit' ? current : null} email={email} changes={changes} save={save} lastSave={lastSave}
+          siteName={site.data.name}
           canEdit={editing} narrow={narrow} siteUrl={home} {...history}
           onPage={openPage} onSave={() => void submit()} onCancel={() => guard(discard)}
           onHistory={() => guard(() => setView('history'))} onLogout={onLogout}
@@ -129,15 +156,18 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
                       <strong>Pas encore en ligne</strong>
                       <p>Vos modifications sont toujours là, rien n’est perdu.</p>
                       <p>{save.text}</p>
-                      <button type="button" className="bouton-clair" onClick={() => void submit()}>Réessayer</button>
+                      <div className="alerte__actions">
+                        <button type="button" className="bouton-clair" onClick={() => void submit()}>Réessayer</button>
+                        {contact && <WriteToMael contact={contact} />}
+                      </div>
                     </div>
                   </div>
                 )}
-                {current === null ? <EmptyPage />
+                {current === null ? <EmptyPage contact={contact} />
                   : page.state === 'loading' ? <Skeleton />
                   : page.state === 'error' ? <p role="alert" className="erreur-champ panneau__dedans">{page.message}</p>
                   : <PageForm data={page.data} label={pageLabel} content={content} section={section} onSection={openSection}
-                      onChange={update} onActive={setActive} onHover={setHover}
+                      onChange={update} onActive={setActive} onHover={setHover} contact={contact}
                       onGlobal={hasGlobal && current !== GLOBAL_PAGE ? () => openPage(GLOBAL_PAGE) : undefined} />}
               </aside>
               {page.state === 'ok' && current && (
@@ -150,7 +180,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
             {narrow && (
               <div className="pied">
                 <div className="pied__etat">
-                  <SaveStatus changes={changes} save={save} />
+                  <SaveStatus changes={changes} save={save} lastSave={lastSave} />
                   <UndoRedo {...history} />
                 </div>
                 <div className="pied__actions">
@@ -184,8 +214,13 @@ function Skeleton() {
   )
 }
 
+// Adresse prise dans la configuration du panel (sites.yaml), jamais écrite dans le code.
+function WriteToMael({ contact }: { contact: string }) {
+  return <a className="bouton-clair" href={`mailto:${encodeURIComponent(contact).replace('%40', '@')}`}>Écrire à Maël</a>
+}
+
 // Illustration : un crochet libre sur le panneau perforé, une étiquette en pointillés (Léa).
-function EmptyPage() {
+function EmptyPage({ contact }: { contact?: string }) {
   return (
     <div className="vide">
       <svg className="illu" viewBox="0 0 168 132" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -198,6 +233,7 @@ function EmptyPage() {
       </svg>
       <h2>Rien à modifier ici pour l’instant</h2>
       <p>Cette page n’a pas encore de partie modifiable. Si vous voulez changer quelque chose dessus, écrivez à Maël : il l’ajoute.</p>
+      {contact && <WriteToMael contact={contact} />}
     </div>
   )
 }
@@ -216,25 +252,24 @@ function openField(path: string) {
   field.querySelector<HTMLElement>('input:not([tabindex="-1"]), textarea, select, button')?.focus({ preventScroll: true })
 }
 
-const titleOf = (key: string, s: Schema) => s.title ?? key
-
 type FormProps = {
   data: PageData
   label: string
   content: unknown
   section: string | null
-  onSection: (key: string | null) => void
+  onSection: (id: string | null, path?: string) => void
   onChange: (next: unknown) => void
   onActive: (a: Active) => void
   onHover: (path: string | null) => void
   onGlobal?: () => void
+  contact?: string
 }
 
 // Une page = la liste de ses parties (propriétés de 1er niveau du schéma) ; un clic ouvre les réglages d'une partie.
-function PageForm({ data, label, content, section, onSection, onChange, onActive, onHover, onGlobal }: FormProps) {
+function PageForm({ data, label, content, section, onSection, onChange, onActive, onHover, onGlobal, contact }: FormProps) {
   const values = (content ?? {}) as Record<string, unknown>
-  const fields = kindOf(data.schema) === 'object' ? Object.entries(data.schema.properties ?? {}) : []
-  const open = fields.find(([key]) => key === section)
+  const sections = kindOf(data.schema) === 'object' ? sectionsOf(data.schema) : []
+  const open = findSection(sections, section)
   const root = useRef<HTMLFormElement>(null)
   const previous = useRef<string | null>(section)
 
@@ -243,27 +278,29 @@ function PageForm({ data, label, content, section, onSection, onChange, onActive
     const before = previous.current
     previous.current = section
     if (before === section) return
+    const back = findSection(sections, before)?.id
     const target = section
       ? root.current?.querySelector<HTMLElement>('.reglages h2')
-      : [...(root.current?.querySelectorAll<HTMLElement>('[data-section]') ?? [])].find((b) => b.dataset.section === before)
+      : [...(root.current?.querySelectorAll<HTMLElement>('[data-section]') ?? [])].find((b) => b.dataset.section === back)
     target?.focus()
   }, [section])
 
-  if (fields.length === 0) return <EmptyPage />
+  if (sections.length === 0) return <EmptyPage contact={contact} />
 
-  const tag = ([key, sub]: [string, Schema]) => (
-    <li key={key}>
-      <button type="button" className="etiquette" data-section={key} onClick={() => onSection(key)}>
-        <span className="etiquette__oeillet"><Icone nom={iconeDeSection(sub['x-icone'])} /></span>
-        <span className="etiquette__nom">{titleOf(key, sub)}</span>{' '}
-        {sub.description && <span className="etiquette__aide">{sub.description}</span>}
+  const tag = (s: Section) => (
+    <li key={s.id}>
+      <button type="button" className="etiquette" data-section={s.id} onClick={() => onSection(s.id, s.members[0][0])}>
+        <span className="etiquette__oeillet"><Icone nom={iconeDeSection(s.icone)} /></span>
+        <span className="etiquette__nom">{s.title}</span>{' '}
+        {s.description && <span className="etiquette__aide">{s.description}</span>}
         <Icone nom="chevron" />
       </button>
     </li>
   )
-  const plus = fields.filter(([k, s]) => isPlus(k, s))
+  const plus = sections.filter((s) => s.plus)
 
   return (
+    <PageValues.Provider value={values}>
     <form
       ref={root}
       onSubmit={(e) => e.preventDefault()}
@@ -272,8 +309,7 @@ function PageForm({ data, label, content, section, onSection, onChange, onActive
       onMouseLeave={() => onHover(null)}
     >
       {open ? (
-        <SectionSettings name={open[0]} schema={open[1]} value={values[open[0]]} onBack={() => onSection(null)}
-          onChange={(v) => onChange({ ...values, [open[0]]: v })} />
+        <SectionSettings section={open} values={values} onBack={() => onSection(null)} onChange={onChange} />
       ) : (
         <div className="panneau__dedans">
           <div className="panneau__tete">
@@ -286,9 +322,9 @@ function PageForm({ data, label, content, section, onSection, onChange, onActive
           </div>
           <p className="panneau__aide">Choisissez une partie de la page. Le résultat s’affiche dans l’aperçu avant d’être mis en ligne.</p>
           <h2 className="sr-only">Parties de la page</h2>
-          <ul className="sections">{fields.filter(([k, s]) => !isPlus(k, s)).map(tag)}</ul>
+          <ul className="sections">{sections.filter((s) => !s.plus).map(tag)}</ul>
           {plus.length > 0 && (
-            <MoreSettings labels={plus.map(([k, s]) => titleOf(k, s))} todo={0} initiallyOpen={plus.some(([k]) => k === previous.current)}>
+            <MoreSettings labels={plus.map((s) => s.title)} todo={0} initiallyOpen={plus.some((s) => s === findSection(sections, previous.current))}>
               <ul className="sections">{plus.map(tag)}</ul>
             </MoreSettings>
           )}
@@ -302,14 +338,19 @@ function PageForm({ data, label, content, section, onSection, onChange, onActive
         </div>
       )}
     </form>
+    </PageValues.Provider>
   )
 }
 
-type SectionProps = { name: string; schema: Schema; value: unknown; onBack: () => void; onChange: (v: unknown) => void }
+type SectionProps = { section: Section; values: Record<string, unknown>; onBack: () => void; onChange: (next: unknown) => void }
 
-function SectionSettings({ name, schema, value, onBack, onChange }: SectionProps) {
-  const isObject = kindOf(schema) === 'object' && schema['x-widget'] !== 'image'
-  const icone = iconeDeSection(schema['x-icone'])
+// Réglages d'une section. Groupe : ses champs sont posés comme ceux d'un objet, chacun à son chemin d'origine.
+function SectionSettings({ section, values, onBack, onChange }: SectionProps) {
+  const [name, schema] = section.members[0]
+  const group = section.members.length > 1
+  const isObject = !group && kindOf(schema) === 'object' && schema['x-widget'] !== 'image'
+  const icone = iconeDeSection(section.icone)
+  const setOne = (v: unknown) => onChange({ ...values, [name]: v })
   return (
     <section className="reglages" aria-labelledby="reglages-titre">
       <div className="reglages__tete">
@@ -318,15 +359,17 @@ function SectionSettings({ name, schema, value, onBack, onChange }: SectionProps
         </button>
         <div className="reglages__titre">
           <span className="etiquette__oeillet"><Icone nom={icone} /></span>
-          <h2 id="reglages-titre" tabIndex={-1}>{titleOf(name, schema)}</h2>
+          <h2 id="reglages-titre" tabIndex={-1}>{section.title}</h2>
         </div>
-        {schema.description && isObject && <p className="reglages__aide">{schema.description}</p>}
+        {section.description && (isObject || group) && <p className="reglages__aide">{section.description}</p>}
       </div>
       <div className="champs">
         <SectionIcon.Provider value={icone}>
-          {isObject
-            ? <Fields path={name} schema={schema} value={value} onChange={onChange} />
-            : <FormField name={name} schema={schema} value={value} onChange={onChange} />}
+          {group
+            ? <Fields path="" schema={{ type: 'object', properties: Object.fromEntries(section.members) }} value={values} onChange={onChange} />
+            : isObject
+              ? <Fields path={name} schema={schema} value={values[name]} onChange={setOne} />
+              : <FormField name={name} schema={schema} value={values[name]} onChange={setOne} />}
         </SectionIcon.Provider>
       </div>
     </section>

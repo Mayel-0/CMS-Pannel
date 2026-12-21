@@ -61,6 +61,35 @@ func TestGetSiteReturnsManifest(t *testing.T) {
 	}
 }
 
+func TestGetSiteAddsNameAndContactFromPanelConfig(t *testing.T) {
+	_, root := setup(t)
+	st, err := store.NewLocal(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(func(*http.Request) (store.ContentStore, bool) { return st, true },
+		WithSiteInfo(func(*http.Request) SiteInfo { return SiteInfo{Name: "Croustill' Pizza", Contact: "m@example.fr"} }))
+	var got struct {
+		Name, Contact string
+		Pages         []page
+	}
+	rec := do(h, "GET", "/api/site", "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "Croustill' Pizza" || got.Contact != "m@example.fr" || len(got.Pages) != 1 {
+		t.Errorf("réponse %s", rec.Body)
+	}
+}
+
+func TestGetSiteWithoutInfoOmitsNameAndContact(t *testing.T) {
+	h, _ := setup(t)
+	body := do(h, "GET", "/api/site", "").Body.String()
+	if strings.Contains(body, "name") || strings.Contains(body, "contact") {
+		t.Errorf("corps %s", body)
+	}
+}
+
 func TestGetPageReturnsContentAndSchema(t *testing.T) {
 	h, _ := setup(t)
 	rec := do(h, "GET", "/api/pages/accueil", "")

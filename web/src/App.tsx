@@ -15,7 +15,8 @@ export function App() {
   const [step, setStep] = useState<Step>({ name: 'loading' })
   const [session, setSession] = useState<Session | null>(null)
   const [supported, setSupported] = useState(true)
-  const [dirty, setDirty] = useState(false)
+  const [changes, setChanges] = useState(0)
+  const dirty = changes > 0
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
 
   useEffect(() => {
@@ -35,20 +36,20 @@ export function App() {
   }, [dirty])
 
   const unsaved = useMemo(
-    () => ({ setDirty, guard: (action: () => void) => (dirty ? setPendingAction(() => action) : action()) }),
+    () => ({ setChanges, guard: (action: () => void) => (dirty ? setPendingAction(() => action) : action()) }),
     [dirty],
   )
 
   async function leave() {
     if (session) await logout(session.csrf).catch(() => undefined)
-    setDirty(false)
+    setChanges(0)
     setSession(null)
   }
 
   function continueAnyway() {
     const action = pendingAction
     setPendingAction(null)
-    setDirty(false)
+    setChanges(0)
     action?.()
   }
 
@@ -58,7 +59,7 @@ export function App() {
     return (
       <UnsavedContext.Provider value={unsaved}>
         <Editor csrf={session.csrf} email={session.email} onLogout={() => unsaved.guard(() => void leave())} />
-        {pendingAction && <LeaveWarning onContinue={continueAnyway} onCancel={() => setPendingAction(null)} />}
+        {pendingAction && <LeaveWarning changes={changes} onContinue={continueAnyway} onCancel={() => setPendingAction(null)} />}
       </UnsavedContext.Provider>
     )
   }

@@ -42,6 +42,9 @@ func TestLoadRejectsInvalid(t *testing.T) {
 		"no domain":    "sites:\n  - id: a\n    dir: " + dir + "\n",
 		"duplicate id": "sites:\n  - id: a\n    dir: " + dir + "\n    domain: a.fr\n  - id: a\n    dir: " + dir + "\n    domain: b.fr\n",
 		"unknown key":  "sites:\n  - id: a\n    dir: " + dir + "\n    domain: a.fr\n    oops: 1\n",
+		"bad contact":  "contact: Maël <m@a.fr>\nsites:\n  - id: a\n    dir: " + dir + "\n    domain: a.fr\n",
+		"long name":    "sites:\n  - id: a\n    dir: " + dir + "\n    domain: a.fr\n    name: " + strings.Repeat("x", 81) + "\n",
+		"control name": "sites:\n  - id: a\n    dir: " + dir + "\n    domain: a.fr\n    name: \"a\\tb\"\n",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -56,5 +59,17 @@ func TestLoadMissingFile(t *testing.T) {
 	_, err := Load(filepath.Join(t.TempDir(), "nope.yaml"))
 	if err == nil || !strings.Contains(err.Error(), "sites.yaml") && !strings.Contains(err.Error(), "nope.yaml") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestLoadNameAndContact(t *testing.T) {
+	dir := t.TempDir()
+	reg, err := Load(write(t, "contact: maël@example.fr\nsites:\n  - id: a\n    dir: "+dir+"\n    domain: a.fr\n    name: Croustill' Pizza\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := reg.Lookup("a")
+	if s.Name != "Croustill' Pizza" || reg.Contact() != "maël@example.fr" {
+		t.Errorf("name = %q, contact = %q", s.Name, reg.Contact())
 	}
 }

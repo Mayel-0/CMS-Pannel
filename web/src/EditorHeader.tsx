@@ -6,15 +6,33 @@ import type { SaveState } from './usePage'
 export const GLOBAL_PAGE = 'global'
 export const GLOBAL_LABEL = 'Infos du site'
 
-const time = (d: Date) => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
-const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
+const PARIS = 'Europe/Paris' // heure du commerce, quel que soit le fuseau de l'ordinateur
+const hm = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit', timeZone: PARIS })
+const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: PARIS })
+const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: PARIS })
 
-type StateProps = { changes: number; save: SaveState }
+// « 14 h 32 », à l'heure de Paris.
+export function time(d: Date): string {
+  const parts = hm.formatToParts(d)
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
+  return `${Number(get('hour'))} h ${get('minute')}`
+}
+
+// Depuis quand c'est en ligne : l'heure si c'est aujourd'hui (à Paris), sinon le jour.
+export function since(d: Date, now = new Date()): string {
+  return ymd.format(d) === ymd.format(now) ? `depuis ${time(d)}` : `depuis le ${day.format(d)}`
+}
+
+export const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
+
+type StateProps = { changes: number; save: SaveState; lastSave?: Date }
 
 // État d'enregistrement, lu avec le bouton Enregistrer posé juste après. La fin des phrases longues se cache sous 1280 px.
-export function SaveStatus({ changes, save }: StateProps) {
+export function SaveStatus({ changes, save, lastSave }: StateProps) {
   let mod = 'propre'
-  let body: ReactNode = <><Icone nom="coche" /><span>Tout est en ligne</span></>
+  let body: ReactNode = (
+    <><Icone nom="coche" /><span>Tout est en ligne{lastSave && <span className="etat__long"> {since(lastSave)}</span>}</span></>
+  )
   if (save.kind === 'saving') {
     mod = 'enregistrement'
     body = <span>Mise en ligne…</span>
@@ -62,6 +80,7 @@ export function UndoRedo({ canUndo, canRedo, onUndo, onRedo }: HistoryProps) {
 
 type Props = StateProps & HistoryProps & {
   pages: ManifestPage[]
+  siteName?: string // nom du client (configuration du panel)
   current: string | null
   email: string
   canEdit: boolean
@@ -84,6 +103,7 @@ export function EditorHeader(p: Props) {
     <header className="entete">
       <div className="entete__site">
         {p.narrow ? <span className="marque-tuile"><Marque court /></span> : <Marque />}
+        {p.siteName && !p.narrow && <span className="entete__client" title={p.siteName}>{p.siteName}</span>}
       </div>
       <div className="entete__page">
         <label htmlFor="choix-page">Page</label>
@@ -98,7 +118,7 @@ export function EditorHeader(p: Props) {
           <>
             {p.children}
             <UndoRedo canUndo={p.canUndo} canRedo={p.canRedo} onUndo={p.onUndo} onRedo={p.onRedo} />
-            <SaveStatus changes={p.changes} save={p.save} />
+            <SaveStatus changes={p.changes} save={p.save} lastSave={p.lastSave} />
             <SaveButton changes={p.changes} save={p.save} canEdit={p.canEdit} onSave={p.onSave} />
           </>
         )}

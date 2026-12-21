@@ -47,11 +47,27 @@ type AlertFunc func(r *http.Request, pageID, cause string)
 // HistoryFunc renvoie le journal du site du compte connecté (lecture seule).
 type HistoryFunc func(r *http.Request) ([]history.Entry, error)
 
+// SiteInfo : ce que le panel affiche autour du site (nom du client, adresse pour écrire à Maël).
+// Vient de la configuration du panel, jamais du dépôt du client.
+type SiteInfo struct {
+	Name    string
+	Contact string
+}
+
+// InfoFunc renvoie les informations du site du compte connecté.
+type InfoFunc func(r *http.Request) SiteInfo
+
 type handler struct {
 	resolve SiteResolver
 	publish PublishFunc
 	alert   AlertFunc
 	history HistoryFunc
+	info    InfoFunc
+}
+
+// WithSiteInfo ajoute le nom du client et l'adresse de contact à GET /api/site.
+func WithSiteInfo(f InfoFunc) Option {
+	return func(h *handler) { h.info = f }
 }
 
 // WithHistory active GET /api/history. Il n'existe aucune route de retour arrière : la restauration est réservée à Maël.
@@ -110,13 +126,24 @@ func (h *handler) withSite(next siteFunc) http.HandlerFunc {
 	}
 }
 
-func (h *handler) getSite(w http.ResponseWriter, _ *http.Request, st store.ContentStore) {
+type siteResponse struct {
+	siteManifest
+	Name    string `json:"name,omitempty"`
+	Contact string `json:"contact,omitempty"`
+}
+
+func (h *handler) getSite(w http.ResponseWriter, r *http.Request, st store.ContentStore) {
 	m, err := loadManifest(st)
 	if err != nil {
 		serverError(w, "manifeste", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, m)
+	resp := siteResponse{siteManifest: m}
+	if h.info != nil {
+		info := h.info(r)
+		resp.Name, resp.Contact = info.Name, info.Contact
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (h *handler) getPage(w http.ResponseWriter, r *http.Request, st store.ContentStore) {

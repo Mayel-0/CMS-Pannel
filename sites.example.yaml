@@ -1,8 +1,11 @@
 # Copier en sites.yaml (ignoré par Git si renommé sites.local.yaml).
+# Adresse proposée aux clients par le bouton « Écrire à Maël » (optionnel).
+contact: vous@example.fr
 sites:
   - id: krusty-pizza
     dir: /var/www/krusty-pizza   # contient content/ et uploads/
     domain: krusty-pizza.example
+    name: Krusty Pizza            # nom affiché dans l'en-tête du panel (optionnel)
     # Publication Git (optionnel) : clone de travail DISTINCT du dossier servi.
     # repo: /var/lib/cms/krusty-pizza.git-work
     # remote: https://github.com/Mayel-0/krusty-pizza.git   # jeton : CMS_GIT_TOKEN

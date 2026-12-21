@@ -21,7 +21,7 @@ export function countChanges(a: unknown, b: unknown): number {
 
 // État d'une page ouverte : chargement, brouillon, enregistrement, annulation.
 export function usePage(id: string | null, csrf: string) {
-  const { setDirty } = useContext(UnsavedContext)
+  const { setChanges } = useContext(UnsavedContext)
   const [page, setPage] = useState<Load<PageData>>({ state: 'loading' })
   const [draft, setDraft] = useState(() => startDraft<unknown>(null))
   const content = draft.value
@@ -33,9 +33,9 @@ export function usePage(id: string | null, csrf: string) {
 
   // Remonte l'état « modifié » à l'application ; remis à zéro quand la page se ferme.
   useEffect(() => {
-    setDirty(changes > 0)
-    return () => setDirty(false)
-  }, [changes, setDirty])
+    setChanges(changes)
+    return () => setChanges(0)
+  }, [changes, setChanges])
 
   useEffect(() => {
     if (!id) return

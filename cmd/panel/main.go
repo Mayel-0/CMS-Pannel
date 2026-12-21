@@ -76,7 +76,16 @@ func main() {
 		st, err := store.NewLocal(site.Dir)
 		return st, err == nil
 	}
-	var apiOpts []api.Option
+	// Nom du client et adresse de contact : configuration du panel (sites.yaml), site déduit de la session.
+	apiOpts := []api.Option{api.WithSiteInfo(func(r *http.Request) api.SiteInfo {
+		info := api.SiteInfo{Contact: reg.Contact()}
+		if sess, ok := auth.SessionFrom(r); ok {
+			if site, ok := reg.Lookup(sess.Identity.SiteID); ok {
+				info.Name = site.Name
+			}
+		}
+		return info
+	})}
 	if pub := publishingFromEnv(reg, mailer); pub.enabled() {
 		apiOpts = append(apiOpts, pub.option(), pub.historyOption())
 	}
