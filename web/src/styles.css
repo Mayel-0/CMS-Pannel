@@ -98,18 +98,19 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   color: #fff; background: var(--etabli) var(--perfore); background-size: 14px 14px;
 }
 .entete :focus-visible, .pied :focus-visible, .toast :focus-visible, .connexion__etabli :focus-visible { outline-color: var(--metre); }
-.entete__site { display: flex; min-width: 0; align-items: center; gap: var(--e-3); padding-right: var(--e-4); border-right: 1px solid var(--etabli-trait); }
+.entete__site { flex: none; display: flex; align-items: center; gap: var(--e-3); padding-right: var(--e-4); border-right: 1px solid var(--etabli-trait); }
 /* Nom du client (sites.yaml) : coupé par « … » au-delà de 24 caractères environ, nom entier au survol (title). */
 .entete__client { min-width: 0; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-1); color: var(--etabli-texte); }
-.entete__page { display: flex; align-items: center; gap: var(--e-2); min-width: 0; }
+/* La page prend la place qui reste (conteneur) : la liste se resserre d'abord, puis « Produits » passe en icône seule. */
+.entete__page { flex: 1 1 0; container: page / inline-size; display: flex; align-items: center; gap: var(--e-2); min-width: 112px; }
 .entete__page label { font-size: var(--t-1); color: var(--etabli-texte); }
 .select-sombre {
-  appearance: none; max-width: 280px; min-height: 40px; padding: 0 40px 0 var(--e-4); border: 1px solid var(--etabli-trait); border-radius: var(--r-champ);
+  appearance: none; flex: 0 1 auto; min-width: 0; max-width: 280px; min-height: 40px; padding: 0 40px 0 var(--e-4); border: 1px solid var(--etabli-trait); border-radius: var(--r-champ);
   color: #fff; font-weight: 700; text-overflow: ellipsis; cursor: pointer;
   background: var(--etabli-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 8 4 4 4-4' fill='none' stroke='%23F5B82E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center / 18px no-repeat;
 }
 .select-sombre option { color: var(--encre); background: #fff; }
-.entete__droite { margin-left: auto; display: flex; align-items: center; gap: var(--e-3); }
+.entete__droite { flex: none; margin-left: auto; display: flex; align-items: center; gap: var(--e-3); }
 .taille { display: flex; padding: 3px; gap: 2px; border-radius: var(--r-bouton); background: var(--etabli-2); box-shadow: inset 0 0 0 1px var(--etabli-trait); }
 .taille button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 var(--e-3); border: 0; border-radius: 7px; background: none; color: var(--etabli-texte); font-size: var(--t-1); }
 .taille button[aria-pressed="true"] { background: var(--plan); color: var(--etabli); font-weight: 700; }
@@ -312,6 +313,11 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
 .bouton-plein { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--e-5); border: 0; border-radius: var(--r-bouton); background: var(--etabli); color: #fff; font-weight: 700; }
 
 /* ---------- Produits (v1.4) : liste filtrée, fiche, catégories ---------- */
+.entete__produits { flex: none; white-space: nowrap; }
+@container page (max-width: 339px) { /* « Page » + liste + Produits en entier : 333 px */
+  .entete__produits { padding: 0; }
+  .entete__produits span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
 .entete__produits[aria-pressed="true"] { background: var(--plan); color: var(--etabli); border-color: var(--plan); }
 .entete__produits[aria-pressed="true"] .i .a { fill: var(--oeillet-detail); }
 .onglets { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: 0 0 var(--e-4); }
@@ -380,11 +386,23 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
 .pied .taille button { flex: 1; min-height: 44px; font-size: var(--t-2); }
 .pied .enregistrer { min-height: 48px; padding: 0 var(--e-4); }
 
+/* ---------- Moins de 1600 px : « Menu » en icône seule (nom gardé pour les lecteurs d'écran) ---------- */
+@container app (max-width: 1599px) {
+  .menu__texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+
 /* ---------- 900–1279 px ---------- */
 @container app (max-width: 1279px) {
   .corps { grid-template-columns: 360px 1fr; }
   .etat__long { display: none; }
   .entete__client { display: none; }
+  .entete { gap: var(--e-3); padding: 0 var(--e-4); }
+  .entete__page label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+
+/* ---------- 900–1023 px : bascule Ordinateur/Mobile en icônes (le texte reste le nom du bouton) ---------- */
+@container app (min-width: 900px) and (max-width: 1023px) {
+  .entete__droite .taille button { gap: 0; font-size: 0; }
 }
 
 /* ---------- Moins de 900 px : une colonne, actions sous le pouce ---------- */

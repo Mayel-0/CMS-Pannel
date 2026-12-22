@@ -22,6 +22,7 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - Fait, à commiter : v1.2 « Établi » intégrée dans `web/` (MAEL-452) : en-tête vert + Enregistrer jaune/« Enregistré », Menu, étiquettes de parties avec icônes (`web/src/icones.tsx`), Plus de réglages, champs masqués, compteur à 80 %, pied mobile, connexion, échec, toast, état vide ; polices dans `web/src/fonts/` ; règles d'affichage dans `web/src/schema.ts` + `FormField.tsx` ; marqueurs décrits dans `docs/METHODO-SITE-DYNAMIQUE.md`
 - Fait, en ligne : v1.3 (MAEL-455) : nom du client dans l'en-tête et adresse « Écrire à Maël » lus dans `sites.yaml` (`name`, `contact`) et renvoyés par `/api/site` ; groupes `x-groupes`/`x-groupe`, `x-si` absolu (`/chemin`), listes `x-choix` (`web/src/ChoiceField.tsx`), `readOnly` ; « depuis 14 h 32 » lu dans l'historique (heure de Paris) ; nombre de modifications dans le dialogue de départ ; détail jaune des icônes `--oeillet-detail` ; correctif 360 px (`minmax(0, 1fr)`)
 - Fait, à commiter : v1.4 Produits (MAEL-456) : page catalogue (`x-catalogue`, bouton « Produits » à part des pages) dans `web/src/Catalogue.tsx` + `web/src/produits.ts` (onglets, fiche, « apparaît à N endroits », catégories) et `web/src/ProductDelete.tsx` ; `x-choix` sur un texte (`ChoiceSelect`) avec `emplacement` ; `x-auto` (adresse créée à l'enregistrement, jamais affichée) ; `x-emplacements`, `x-enumCourts` ; `catalogue` dans le manifeste (`internal/api`) ; `render` dans `sites.yaml` lancé après chaque enregistrement (`cmd/panel/render.go`)
+- Fait, à commiter : v1.4.1 en-tête (MAEL-461) : la zone Page prend la place restante (conteneur `page`), « Produits » en icône seule sous 340 px de zone, « Menu » en icône sous 1600 px, libellé « Page » masqué sous 1280 px, Ordinateur/Mobile en icônes de 900 à 1023 px ; test Playwright `web/e2e/entete.e2e.ts` (`npm run test:e2e`)
 - À faire (mise en ligne v1.4) : `render:` dans `sites.yaml`, Node sur le serveur, `ReadWritePaths` du dossier servi, vhost Nginx du site (voir MAEL-456)
 
 - Mise en ligne v1.2 préparée (Hector, MAEL-453) : `~/cms/v12/maj-cms-v12.sh` sur server-pro, à lancer par Maël (sudo) ; binaire + manifest + 3 schémas, sauvegarde `/root/maj-cms-v12-<date>` avec accounts.db, retour arrière auto ; site non redéployé (inchangé)
@@ -41,6 +42,8 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - 2026-12-21 · Noms des marqueurs v1.3 (`x-groupes`, `x-groupe`, `x-choix`, `readOnly`, `x-si` en `/chemin`) ; jaune du détail sur l'œillet `#D99410` (2,3:1 au lieu de 1,6:1) ; nom du client masqué sous 1280 px comme la maquette (Paul, MAEL-455)
 
 - 2026-12-21 · v1.4 : 7 catégories (Boissons, Alcools, Glaces et café pour garder les 3 colonnes), « Prix écrit autrement » pour « 1 € / 1,70 € », étiquette du haut de page = nom de la fiche (« Caliente »), pré-rendu par Node lancé par le panel (Paul, MAEL-456)
+
+- 2026-12-22 · En-tête v1.4.1 : « Menu » en icône seule sous 1600 px, libellé « Page » masqué sous 1280 px, Ordinateur/Mobile en icônes de 900 à 1023 px (écarts à design/v1.2 pour tenir sans chevauchement) (Paul, MAEL-461)
 
 ## Prochaine étape
 Relecture de MAEL-456 par Maël, commit (Basile) des deux dépôts, puis mise en ligne v1.4 (Hector).

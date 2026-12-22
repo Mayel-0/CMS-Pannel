@@ -116,7 +116,7 @@ export function EditorHeader(p: Props) {
         </select>
         {catalogue && (
           <button type="button" className="bouton-sombre bouton-sombre--cadre entete__produits" aria-pressed={onCatalogue}
-            onClick={() => p.onPage(catalogue.id)}>
+            title={catalogue.label} onClick={() => p.onPage(catalogue.id)}>
             <Icone nom="etiquette" /><span>{catalogue.label}</span>
           </button>
         )}
@@ -174,7 +174,7 @@ function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLog
 
   return (
     <div className="menu" ref={root}>
-      <button type="button" ref={button} className="bouton-sombre bouton-sombre--cadre" aria-expanded={open} aria-controls="menu-liste" onClick={() => setOpen(!open)}>
+      <button type="button" ref={button} className="bouton-sombre bouton-sombre--cadre" aria-expanded={open} aria-controls="menu-liste" title="Menu" onClick={() => setOpen(!open)}>
         <Icone nom="menu" /><span className="menu__texte">Menu</span>
       </button>
       <ul id="menu-liste" className="menu__liste" hidden={!open}>

@@ -25,3 +25,7 @@ dist/
 !/internal/ui/static/.gitkeep
 /bin/
 *.enc
+
+# Playwright (web/e2e)
+test-results/
+playwright-report/
