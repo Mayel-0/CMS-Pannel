@@ -19,6 +19,11 @@ export function ConnexionGitHub({ login, appareil, csrf, onChange }: Props) {
     try { await f() } catch (e) { setErreur(messageOf(e)) } finally { setOccupe(false) }
   }
 
+  const envoyer = () => {
+    if (jeton.trim() === '' || occupe) return
+    void essayer(async () => { const r = await connecterGitHub(jeton, csrf); setJeton(''); onChange(r.login) })
+  }
+
   // Attend la validation sur github.com, au rythme demandé par GitHub.
   useEffect(() => {
     if (!code) return
@@ -55,18 +60,20 @@ export function ConnexionGitHub({ login, appareil, csrf, onChange }: Props) {
           <p className="champ__aide">Donne accès à tous vos dépôts. Pour n’en ouvrir qu’un, collez plutôt un jeton limité.</p>
         </>
       ))}
-      <form className="champ" onSubmit={(e) => { e.preventDefault(); void essayer(async () => { const r = await connecterGitHub(jeton, csrf); setJeton(''); onChange(r.login) }) }}>
+      {/* Pas de <form> : ce bloc est aussi posé dans le formulaire de création de site. */}
+      <div className="champ">
         <label htmlFor={id}>Jeton GitHub</label>
         <div className="ligne-champ">
-          <input id={id} type="password" autoComplete="off" spellCheck={false} value={jeton} onChange={(e) => setJeton(e.target.value)} aria-describedby={`${id}-aide`} />
-          <button type="submit" className="bouton-plein" disabled={occupe || jeton.trim() === ''}>{occupe ? 'Vérification…' : 'Connecter'}</button>
+          <input id={id} type="password" autoComplete="off" spellCheck={false} value={jeton} onChange={(e) => setJeton(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); envoyer() } }} aria-describedby={`${id}-aide`} />
+          <button type="button" className="bouton-plein" disabled={occupe || jeton.trim() === ''} onClick={envoyer}>{occupe ? 'Vérification…' : 'Connecter'}</button>
         </div>
         <div id={`${id}-aide`} className="champ__aide">
           <p><a className="lien" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Créer un jeton sur GitHub<Icone nom="dehors" /></a></p>
           <p>Choisissez seulement le dépôt du site, avec le droit « Contents » en lecture et écriture. Pour que le panel crée le dépôt à votre place, ajoutez « Administration » en écriture sur tous les dépôts.</p>
           <p>Le jeton est chiffré sur le serveur et n’est plus jamais affiché.</p>
         </div>
-      </form>
+      </div>
       {erreur && <p role="alert" className="erreur-champ"><Icone nom="alerte" />{erreur}</p>}
     </div>
   )

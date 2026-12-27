@@ -60,6 +60,19 @@ describe('qui arrive où', () => {
     expect(appels.filter((a) => /api\/(site|pages|history|apercu)/.test(a.url)).every((a) => a.url.endsWith('?site=demo-1'))).toBe(true)
   })
 
+  it('connecter GitHub pendant la création garde ce qui est déjà saisi', async () => {
+    serveur({ '/api/session': session, '/api/moi': { email: 'a@test.fr', role: 'createur', sites: [], modeles: [], limites: { sites: 2 }, github: { login: '', appareil: false } }, '/api/github': { login: 'moi-gh' }, '/api/github/depots': { depots: [] } })
+    const { container } = render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Créer un site' }))
+    await userEvent.type(screen.getByLabelText('Nom du site'), 'Mon site')
+    await userEvent.click(screen.getByLabelText(/Dans un dépôt GitHub/))
+    await userEvent.type(screen.getByLabelText('Jeton GitHub'), 'ghp_x{Enter}')
+    expect(await screen.findByText('moi-gh')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nom du site')).toHaveValue('Mon site')
+    expect(container.querySelector('form form')).toBeNull()
+    expect(appels.some((a) => a.method === 'POST' && a.url === '/api/sites')).toBe(false)
+  })
+
   it('lien d’activation : code prérempli et retiré de l’adresse', async () => {
     history.replaceState(null, '', '/#activation=abc123&email=a%40test.fr')
     serveur({ '/api/options': { inscription: true, local: false } })
