@@ -4,10 +4,18 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
+
+// noLoader refuse tout « $ref » vers un fichier du serveur ou une adresse extérieure.
+type noLoader struct{}
+
+func (noLoader) Load(url string) (any, error) {
+	return nil, fmt.Errorf("référence extérieure refusée : %s", url)
+}
 
 const schemaURL = "mem:///schema.json"
 
@@ -20,6 +28,7 @@ func validate(schema, doc []byte) ([]string, error) {
 		return nil, fmt.Errorf("schéma illisible : %w", err)
 	}
 	c := jsonschema.NewCompiler()
+	c.UseLoader(noLoader{}) // un schéma venu d'un dépôt ou d'un .zip ne doit rien faire lire au serveur
 	if err := c.AddResource(schemaURL, sch); err != nil {
 		return nil, err
 	}
@@ -56,8 +65,11 @@ func collect(ve *jsonschema.ValidationError, out *[]string) {
 
 func frenchMessage(ve *jsonschema.ValidationError) string {
 	field := "contenu"
-	if len(ve.InstanceLocation) > 0 {
-		field = "« " + strings.Join(ve.InstanceLocation, " › ") + " »"
+	if loc := ve.InstanceLocation; len(loc) > 0 {
+		if n, err := strconv.Atoi(loc[min(1, len(loc)-1)]); err == nil && loc[0] == "blocs" {
+			loc = append([]string{fmt.Sprintf("bloc n° %d", n+1)}, loc[2:]...) // compté comme à l'écran
+		}
+		field = "« " + strings.Join(loc, " › ") + " »"
 	}
 	switch ve.ErrorKind.KeywordPath()[0] {
 	case "required":

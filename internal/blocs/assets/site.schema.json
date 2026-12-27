@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Infos du site",
+  "additionalProperties": false,
+  "x-groupes": {
+    "identite": {
+      "title": "Votre nom",
+      "description": "Le nom, le logo et la phrase du pied de page.",
+      "x-icone": "vitrine"
+    },
+    "style": {
+      "title": "Couleurs et style",
+      "description": "L'allure de tout le site.",
+      "x-icone": "rouleau"
+    },
+    "contact": {
+      "title": "Coordonnées",
+      "description": "Écrites une fois, reprises partout.",
+      "x-icone": "horaires"
+    }
+  },
+  "properties": {
+    "nom": {
+      "type": "string",
+      "title": "Nom affiché",
+      "maxLength": 80,
+      "x-groupe": "identite"
+    },
+    "logo": {
+      "type": "string",
+      "title": "Logo",
+      "maxLength": 120,
+      "pattern": "^(uploads/[a-z0-9][a-z0-9_-]{0,99}\\.(jpg|jpeg|png))?$",
+      "x-widget": "image",
+      "x-groupe": "identite"
+    },
+    "slogan": {
+      "type": "string",
+      "title": "Phrase du pied de page",
+      "maxLength": 160,
+      "x-groupe": "identite"
+    },
+    "theme": {
+      "type": "string",
+      "title": "Ambiance",
+      "enum": [
+        "foret",
+        "ardoise",
+        "brique",
+        "prune",
+        "mer",
+        "nuit"
+      ],
+      "x-enumLabels": {
+        "foret": "Forêt",
+        "ardoise": "Ardoise",
+        "brique": "Brique",
+        "prune": "Prune",
+        "mer": "Mer",
+        "nuit": "Nuit (fond sombre)"
+      },
+      "x-groupe": "style"
+    },
+    "couleur": {
+      "type": "string",
+      "title": "Votre couleur",
+      "description": "Vide : celle de l'ambiance. La couleur du texte des boutons s'adapte pour rester lisible.",
+      "pattern": "^(#[0-9a-fA-F]{6})?$",
+      "x-widget": "couleur",
+      "x-groupe": "style"
+    },
+    "police": {
+      "type": "string",
+      "title": "Écriture",
+      "enum": [
+        "atelier",
+        "classique",
+        "sobre"
+      ],
+      "x-enumLabels": {
+        "atelier": "Atelier",
+        "classique": "Classique, avec empattements",
+        "sobre": "Sobre"
+      },
+      "x-groupe": "style"
+    },
+    "coins": {
+      "type": "string",
+      "title": "Coins",
+      "enum": [
+        "droits",
+        "doux",
+        "ronds"
+      ],
+      "x-enumLabels": {
+        "droits": "Droits",
+        "doux": "Légèrement arrondis",
+        "ronds": "Ronds"
+      },
+      "x-groupe": "style"
+    },
+    "telephone": {
+      "type": "string",
+      "title": "Téléphone",
+      "maxLength": 30,
+      "x-groupe": "contact"
+    },
+    "email": {
+      "type": "string",
+      "title": "Email",
+      "maxLength": 120,
+      "x-groupe": "contact"
+    },
+    "adresse": {
+      "type": "string",
+      "title": "Adresse",
+      "maxLength": 200,
+      "x-widget": "textarea",
+      "x-groupe": "contact"
+    },
+    "horaires": {
+      "type": "array",
+      "title": "Horaires",
+      "maxItems": 10,
+      "x-ajouter": "Ajouter une ligne d'horaires",
+      "x-groupe": "contact",
+      "items": {
+        "type": "object",
+        "title": "Horaire",
+        "additionalProperties": false,
+        "properties": {
+          "jour": {
+            "type": "string",
+            "title": "Jour",
+            "maxLength": 40
+          },
+          "heures": {
+            "type": "string",
+            "title": "Heures",
+            "maxLength": 60
+          }
+        }
+      }
+    },
+    "reseaux": {
+      "type": "array",
+      "title": "Réseaux sociaux",
+      "maxItems": 8,
+      "x-ajouter": "Ajouter un réseau",
+      "x-groupe": "contact",
+      "items": {
+        "type": "object",
+        "title": "Réseau",
+        "additionalProperties": false,
+        "properties": {
+          "nom": {
+            "type": "string",
+            "title": "Nom",
+            "maxLength": 30
+          },
+          "lien": {
+            "type": "string",
+            "title": "Adresse",
+            "description": "Adresse complète de votre page.",
+            "maxLength": 300,
+            "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$",
+            "x-widget": "lien"
+          }
+        }
+      }
+    }
+  }
+}

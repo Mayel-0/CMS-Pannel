@@ -1,0 +1,56 @@
+{{define "document"}}<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Titre}}</title>
+{{with .Description}}<meta name="description" content="{{.}}">
+{{end}}<meta property="og:title" content="{{.Titre}}">
+<link rel="stylesheet" href="{{.Style}}">
+</head>
+<body>
+{{template "corps" .}}
+</body>
+</html>
+{{end}}
+
+{{define "corps"}}<a class="evitement" href="#contenu">Aller au contenu</a>
+<header class="haut">
+<a class="marque" href="{{.Accueil}}">{{with image .Site.logo}}<img src="{{.}}" alt="{{texte $.Site.nom}}">{{else}}{{texte .Site.nom}}{{end}}</a>
+{{if gt (len .Menu) 1}}<nav aria-label="Menu principal"><ul>{{range .Menu}}<li><a href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a></li>{{end}}</ul></nav>{{end}}
+</header>
+<main id="contenu">
+{{range $i, $b := .Blocs}}<section class="bloc bloc-{{texte $b.type}}" data-bloc="{{$i}}">{{template "bloc" (avec $b $i $.Site)}}</section>
+{{end}}</main>
+<footer class="bas">
+<div><p class="bas-nom">{{texte .Site.nom}}</p>{{with texte .Site.slogan}}<p>{{.}}</p>{{end}}</div>
+<div>{{with texte .Site.adresse}}<p class="lignes">{{.}}</p>{{end}}{{with telephone .Site.telephone}}<p><a href="{{.}}">{{texte $.Site.telephone}}</a></p>{{end}}{{with texte .Site.email}}<p><a href="{{courriel .}}">{{.}}</a></p>{{end}}</div>
+{{if or (objets .Site.reseaux) .Pied}}<ul>{{range objets .Site.reseaux}}{{$n := texte .nom}}{{with lien .lien}}<li><a href="{{.}}" rel="noopener">{{$n}}</a></li>{{end}}{{end}}{{range .Pied}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}</ul>{{end}}
+</footer>{{end}}
+
+{{define "paras"}}{{range paras .}}<p>{{range $i, $l := .}}{{if $i}}<br>{{end}}{{$l}}{{end}}</p>{{end}}{{end}}
+
+{{define "photo"}}{{$alt := texte .alt}}{{with image .photo}}<img src="{{.}}" alt="{{$alt}}" loading="lazy">{{end}}{{end}}
+
+{{define "bouton"}}{{$t := texte .bouton}}{{if $t}}{{with lien .lien}}<p class="action"><a class="bouton" href="{{.}}">{{$t}}</a></p>{{end}}{{end}}{{end}}
+
+{{define "h2"}}{{with texte .titre}}<h2>{{.}}</h2>{{end}}{{end}}
+
+{{define "bloc"}}{{$t := texte .b.type}}{{with .b}}
+{{if eq $t "entete"}}{{$p := texte .presentation}}{{$img := image .photo}}<div class="entete{{if and $img (ne $p "sobre")}} entete-{{if eq $p "fond"}}fond{{else}}cote{{end}}{{end}}"><div class="entete-texte"><h1>{{texte .titre}}</h1>{{template "paras" .texte}}{{template "bouton" .}}</div>{{if and $img (ne $p "sobre")}}<div class="entete-photo">{{template "photo" .}}</div>{{end}}</div>
+{{else if eq $t "titre"}}<div class="colonne{{if eq (texte .place) "centre"}} centre{{end}}">{{if $.premier}}<h1>{{texte .texte}}</h1>{{else if eq (texte .niveau) "moyen"}}<h3>{{texte .texte}}</h3>{{else}}<h2>{{texte .texte}}</h2>{{end}}</div>
+{{else if eq $t "texte"}}<div class="colonne{{if eq (texte .place) "centre"}} centre{{end}}">{{template "paras" .texte}}</div>
+{{else if eq $t "liste"}}<div class="colonne">{{template "h2" .}}<ul class="points">{{range textes .points}}<li>{{.}}</li>{{end}}</ul></div>
+{{else if eq $t "image"}}{{if image .photo}}<figure class="{{if eq (texte .taille) "large"}}large{{else}}colonne{{end}}">{{template "photo" .}}{{with texte .legende}}<figcaption>{{.}}</figcaption>{{end}}</figure>{{end}}
+{{else if eq $t "duo"}}<div class="duo{{if eq (texte .cote) "gauche"}} duo-gauche{{end}}{{if not (image .photo)}} duo-seul{{end}}"><div>{{template "h2" .}}{{template "paras" .texte}}{{template "bouton" .}}</div>{{if image .photo}}<div class="duo-photo">{{template "photo" .}}</div>{{end}}</div>
+{{else if eq $t "galerie"}}{{template "h2" .}}<div class="galerie">{{range objets .photos}}{{if image .photo}}<figure>{{template "photo" .}}{{with texte .legende}}<figcaption>{{.}}</figcaption>{{end}}</figure>{{end}}{{end}}</div>
+{{else if eq $t "cartes"}}{{template "h2" .}}<div class="cartes{{with texte .colonnes}}{{if eq . "2"}} par2{{else if eq . "4"}} par4{{end}}{{end}}">{{range objets .cartes}}<article class="carte">{{template "photo" .}}<div>{{with texte .etiquette}}<p class="etiquette">{{.}}</p>{{end}}<h3>{{texte .titre}}</h3>{{template "paras" .texte}}{{$b := texte .bouton}}{{if $b}}{{with lien .lien}}<p><a href="{{.}}">{{$b}}</a></p>{{end}}{{end}}</div></article>{{end}}</div>
+{{else if eq $t "produits"}}{{template "h2" .}}{{if eq (texte .presentation) "tarif"}}<ul class="tarif">{{range objets .produits}}<li><div><strong>{{texte .nom}}</strong>{{with texte .etiquette}} <span class="etiquette">{{.}}</span>{{end}}{{template "paras" .description}}</div><span class="prix">{{texte .prix}}</span></li>{{end}}</ul>{{else}}<div class="produits">{{range objets .produits}}<article class="produit">{{if image .photo}}{{template "photo" .}}{{else}}<div class="sans-photo"></div>{{end}}<div class="produit-ligne"><h3>{{texte .nom}}</h3>{{with texte .prix}}<span class="prix">{{.}}</span>{{end}}</div>{{with texte .etiquette}}<p class="etiquette">{{.}}</p>{{end}}{{template "paras" .description}}</article>{{end}}</div>{{end}}
+{{else if eq $t "etiquettes"}}<div class="colonne">{{template "h2" .}}<ul class="mots">{{range textes .etiquettes}}<li>{{.}}</li>{{end}}</ul></div>
+{{else if eq $t "questions"}}<div class="colonne">{{template "h2" .}}{{range objets .questions}}<details><summary>{{texte .question}}</summary>{{template "paras" .reponse}}</details>{{end}}</div>
+{{else if eq $t "citation"}}<figure class="colonne citation"><blockquote>{{template "paras" .texte}}</blockquote>{{with texte .auteur}}<figcaption>{{.}}</figcaption>{{end}}</figure>
+{{else if eq $t "bouton"}}{{$l := texte .libelle}}{{$s := texte .style}}{{$c := texte .place}}{{if $l}}<p class="colonne action{{if eq $c "centre"}} centre{{end}}"><a class="bouton{{if eq $s "contour"}} contour{{end}}" href="{{lien .lien}}">{{$l}}</a></p>{{end}}
+{{else if eq $t "appel"}}<div class="appel"><div>{{template "h2" .}}{{template "paras" .texte}}</div>{{template "bouton" .}}</div>
+{{else if eq $t "contact"}}{{$b := .}}{{with $.site}}<div class="contact"><div>{{template "h2" $b}}{{template "paras" $b.texte}}{{with telephone .telephone}}<p class="contact-tel"><a href="{{.}}">{{texte $.site.telephone}}</a></p>{{end}}{{with texte .email}}<p><a href="{{courriel .}}">{{.}}</a></p>{{end}}{{with texte .adresse}}<p class="lignes">{{.}}</p>{{if oui $b.carte}}<p><a href="{{plan .}}" rel="noopener">Voir le plan</a></p>{{end}}{{end}}</div>{{if and (oui $b.horaires) (objets .horaires)}}<dl>{{range objets .horaires}}<div><dt>{{texte .jour}}</dt><dd>{{texte .heures}}</dd></div>{{end}}</dl>{{end}}</div>{{end}}
+{{else if eq $t "separateur"}}{{if eq (texte .style) "trait"}}<hr>{{else}}<div class="espace"></div>{{end}}
+{{end}}{{end}}{{end}}

@@ -36,6 +36,12 @@ var errTooBig = errors.New("fichier trop volumineux")
 // sous un nom généré par le serveur. Seuls JPEG et PNG sont acceptés : le
 // SVG peut contenir du script et est refusé.
 func (h *handler) postUpload(w http.ResponseWriter, r *http.Request, st store.ContentStore) {
+	if h.canUpload != nil {
+		if err := h.canUpload(r); err != nil {
+			writeError(w, http.StatusInsufficientStorage, err.Error())
+			return
+		}
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+multipartSlack)
 	raw, err := readFilePart(r)
 	if err != nil {
@@ -112,7 +118,7 @@ func cleanImage(raw []byte) (data []byte, ext string, status int, msg string) {
 		ext, err = ".png", png.Encode(&out, img)
 	}
 	if err != nil {
-		return nil, "", http.StatusInternalServerError, "Une erreur est survenue, Maël a été prévenu."
+		return nil, "", http.StatusInternalServerError, "Une erreur est survenue. Réessayez dans un instant."
 	}
 	return out.Bytes(), ext, 0, ""
 }

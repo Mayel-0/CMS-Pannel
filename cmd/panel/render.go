@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/Mayel-0/CMS-Pannel/internal/api"
-	"github.com/Mayel-0/CMS-Pannel/internal/auth"
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
+	"github.com/Mayel-0/CMS-Pannel/internal/studio"
 )
 
 const (
@@ -50,16 +50,13 @@ func runRender(ctx context.Context, site config.Site) error {
 // Lancé à part, après la réponse : la publication Git a déjà pris l'essentiel du délai d'écriture.
 // Un échec ne bloque pas le client (sa page est en ligne) : il est écrit dans le journal du panel,
 // et le site garde ses pages précédentes, puis relit le contenu à jour dans le navigateur.
-func renderOption(reg *config.Registry) api.Option {
+func renderOption(st *studio.Service) api.Option {
 	return api.WithAfterSave(func(r *http.Request, _ string) {
-		sess, ok := auth.SessionFrom(r)
-		if !ok {
+		c, ok := st.Acces(r)
+		if !ok || c.Static == nil || len(c.Static.Render) == 0 {
 			return
 		}
-		site, ok := reg.Lookup(sess.Identity.SiteID)
-		if !ok || len(site.Render) == 0 {
-			return
-		}
+		site := *c.Static
 		// Contexte détaché : un client qui ferme l'onglet n'interrompt pas un rendu à moitié fait.
 		ctx := context.WithoutCancel(r.Context())
 		go func() { _ = runRender(ctx, site) }()

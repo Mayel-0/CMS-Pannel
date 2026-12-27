@@ -27,6 +27,9 @@ type Entry struct {
 	Date time.Time `json:"date"`
 	Page string    `json:"page"`
 	By   string    `json:"by,omitempty"`
+	// ID et Note : versions en fichiers seulement (sites créés depuis le panel). Un ID peut être restauré.
+	ID   string `json:"id,omitempty"`
+	Note string `json:"note,omitempty"`
 }
 
 // Read renvoie les dernières publications de main dans le clone dir, de la plus récente à la plus ancienne.

@@ -1,0 +1,1141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Page",
+  "x-blocs": true,
+  "x-familles": {
+    "debut": "Haut de page",
+    "texte": "Texte",
+    "media": "Photos",
+    "listes": "Listes et cartes",
+    "action": "Contact et boutons"
+  },
+  "additionalProperties": false,
+  "required": [
+    "blocs"
+  ],
+  "properties": {
+    "titre": {
+      "type": "string",
+      "title": "Titre de l'onglet",
+      "description": "Affiché par Google et dans l'onglet du navigateur.",
+      "maxLength": 70
+    },
+    "description": {
+      "type": "string",
+      "title": "Résumé pour Google",
+      "description": "Une phrase qui donne envie de venir sur la page.",
+      "maxLength": 170,
+      "x-widget": "textarea"
+    },
+    "blocs": {
+      "type": "array",
+      "title": "Blocs",
+      "maxItems": 80,
+      "items": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "entete",
+              "titre",
+              "texte",
+              "liste",
+              "image",
+              "duo",
+              "galerie",
+              "cartes",
+              "produits",
+              "etiquettes",
+              "questions",
+              "citation",
+              "bouton",
+              "appel",
+              "contact",
+              "separateur"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "entete"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/entete"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "titre"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/titre"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "texte"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/texte"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "liste"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/liste"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "image"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/image"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "duo"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/duo"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "galerie"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/galerie"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "cartes"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/cartes"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "produits"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/produits"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "etiquettes"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/etiquettes"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "questions"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/questions"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "citation"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/citation"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "bouton"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/bouton"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "appel"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/appel"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "contact"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/contact"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "separateur"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/separateur"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "entete": {
+      "type": "object",
+      "title": "Grand bandeau",
+      "description": "Le premier écran : un titre, une phrase, une photo.",
+      "x-icone": "vitrine",
+      "x-famille": "debut",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 90
+        },
+        "texte": {
+          "type": "string",
+          "title": "Phrase d'accroche",
+          "maxLength": 260,
+          "x-widget": "textarea"
+        },
+        "photo": {
+          "type": "string",
+          "title": "Photo",
+          "maxLength": 120,
+          "pattern": "^(uploads/[a-z0-9][a-z0-9_-]{0,99}\\.(jpg|jpeg|png))?$",
+          "x-widget": "image"
+        },
+        "alt": {
+          "type": "string",
+          "title": "Description de la photo",
+          "description": "Lue aux personnes qui ne voient pas la photo.",
+          "maxLength": 160,
+          "x-si": "photo",
+          "x-niveau": "plus"
+        },
+        "bouton": {
+          "type": "string",
+          "title": "Texte du bouton",
+          "description": "Dites ce qui se passe : « Voir la carte », « Nous appeler ».",
+          "maxLength": 40
+        },
+        "lien": {
+          "type": "string",
+          "title": "Le bouton ouvre",
+          "description": "Choisissez une page du site, ou collez une adresse complète.",
+          "maxLength": 300,
+          "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$",
+          "x-widget": "lien",
+          "x-si": "bouton"
+        },
+        "presentation": {
+          "type": "string",
+          "title": "Présentation",
+          "enum": [
+            "cote",
+            "fond",
+            "sobre"
+          ],
+          "x-enumLabels": {
+            "cote": "Photo à côté du texte",
+            "fond": "Photo en grand au-dessus",
+            "sobre": "Texte seul"
+          },
+          "x-niveau": "plus"
+        }
+      }
+    },
+    "titre": {
+      "type": "object",
+      "title": "Titre",
+      "description": "Un intertitre pour annoncer la suite.",
+      "x-icone": "panneau",
+      "x-famille": "texte",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "texte": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 120
+        },
+        "niveau": {
+          "type": "string",
+          "title": "Taille",
+          "enum": [
+            "grand",
+            "moyen"
+          ],
+          "x-enumLabels": {
+            "grand": "Grand",
+            "moyen": "Moyen"
+          }
+        },
+        "place": {
+          "type": "string",
+          "title": "Position",
+          "enum": [
+            "gauche",
+            "centre"
+          ],
+          "x-enumLabels": {
+            "gauche": "À gauche",
+            "centre": "Au centre"
+          },
+          "x-niveau": "plus"
+        }
+      }
+    },
+    "texte": {
+      "type": "object",
+      "title": "Texte",
+      "description": "Un ou plusieurs paragraphes.",
+      "x-icone": "carte",
+      "x-famille": "texte",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "texte": {
+          "type": "string",
+          "title": "Texte",
+          "description": "Une ligne vide commence un nouveau paragraphe.",
+          "maxLength": 4000,
+          "x-widget": "textarea"
+        },
+        "place": {
+          "type": "string",
+          "title": "Position",
+          "enum": [
+            "gauche",
+            "centre"
+          ],
+          "x-enumLabels": {
+            "gauche": "À gauche",
+            "centre": "Au centre"
+          },
+          "x-niveau": "plus"
+        }
+      }
+    },
+    "liste": {
+      "type": "object",
+      "title": "Liste",
+      "description": "Des points courts, un par ligne.",
+      "x-icone": "carte",
+      "x-famille": "texte",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre de la liste",
+          "maxLength": 120
+        },
+        "points": {
+          "type": "array",
+          "title": "Points",
+          "maxItems": 30,
+          "x-ajouter": "Ajouter un point",
+          "items": {
+            "type": "string",
+            "title": "Point",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "title": "Photo",
+      "description": "Une photo seule, avec une légende.",
+      "x-icone": "photo",
+      "x-famille": "media",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "photo": {
+          "type": "string",
+          "title": "Photo",
+          "maxLength": 120,
+          "pattern": "^(uploads/[a-z0-9][a-z0-9_-]{0,99}\\.(jpg|jpeg|png))?$",
+          "x-widget": "image"
+        },
+        "alt": {
+          "type": "string",
+          "title": "Description de la photo",
+          "description": "Lue aux personnes qui ne voient pas la photo.",
+          "maxLength": 160,
+          "x-si": "photo",
+          "x-niveau": "plus"
+        },
+        "legende": {
+          "type": "string",
+          "title": "Légende",
+          "maxLength": 160
+        },
+        "taille": {
+          "type": "string",
+          "title": "Largeur",
+          "enum": [
+            "texte",
+            "large"
+          ],
+          "x-enumLabels": {
+            "texte": "Comme le texte",
+            "large": "Toute la largeur"
+          }
+        }
+      }
+    },
+    "duo": {
+      "type": "object",
+      "title": "Texte et photo",
+      "description": "Un texte d'un côté, une photo de l'autre.",
+      "x-icone": "vitrine",
+      "x-famille": "media",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 120
+        },
+        "texte": {
+          "type": "string",
+          "title": "Texte",
+          "maxLength": 1500,
+          "x-widget": "textarea"
+        },
+        "photo": {
+          "type": "string",
+          "title": "Photo",
+          "maxLength": 120,
+          "pattern": "^(uploads/[a-z0-9][a-z0-9_-]{0,99}\\.(jpg|jpeg|png))?$",
+          "x-widget": "image"
+        },
+        "alt": {
+          "type": "string",
+          "title": "Description de la photo",
+          "description": "Lue aux personnes qui ne voient pas la photo.",
+          "maxLength": 160,
+          "x-si": "photo",
+          "x-niveau": "plus"
+        },
+        "cote": {
+          "type": "string",
+          "title": "Photo",
+          "enum": [
+            "droite",
+            "gauche"
+          ],
+          "x-enumLabels": {
+            "droite": "À droite",
+            "gauche": "À gauche"
+          }
+        },
+        "bouton": {
+          "type": "string",
+          "title": "Texte du bouton",
+          "maxLength": 40,
+          "x-ajouter": "Ajouter un bouton"
+        },
+        "lien": {
+          "type": "string",
+          "title": "Le bouton ouvre",
+          "description": "Choisissez une page du site, ou collez une adresse complète.",
+          "maxLength": 300,
+          "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$",
+          "x-widget": "lien",
+          "x-si": "bouton"
+        }
+      }
+    },
+    "galerie": {
+      "type": "object",
+      "title": "Galerie",
+      "description": "Plusieurs photos ensemble.",
+      "x-icone": "photo",
+      "x-famille": "media",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 120
+        },
+        "photos": {
+          "type": "array",
+          "title": "Photos",
+          "maxItems": 40,
+          "x-ajouter": "Ajouter une photo",
+          "items": {
+            "type": "object",
+            "title": "Photo",
+            "additionalProperties": false,
+            "properties": {
+              "legende": {
+                "type": "string",
+                "title": "Légende",
+                "maxLength": 120
+              },
+              "photo": {
+                "type": "string",
+                "title": "Photo",
+                "maxLength": 120,
+                "pattern": "^(uploads/[a-z0-9][a-z0-9_-]{0,99}\\.(jpg|jpeg|png))?$",
+                "x-widget": "image"
+              },
+              "alt": {
+                "type": "string",
+                "title": "Description de la photo",
+                "description": "Lue aux personnes qui ne voient pas la photo.",
+                "maxLength": 160,
+                "x-si": "photo",
+                "x-niveau": "plus"
+              }
+            }
+          }
+        }
+      }
+    },
+    "cartes": {
+      "type": "object",
+      "title": "Cartes",
+      "description": "Des encadrés avec titre, étiquette, texte et photo.",
+      "x-icone": "etiquette",
+      "x-famille": "listes",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre au-dessus des cartes",
+          "maxLength": 120
+        },
+        "colonnes": {
+          "type": "string",
+          "title": "Cartes par ligne",
+          "enum": [
+            "2",
+            "3",
+            "4"
+          ],
+          "x-enumLabels": {
+            "2": "2",
+            "3": "3",
+            "4": "4"
+          }
+        },
+        "cartes": {
+          "type": "array",
+          "title": "Cartes",
+          "maxItems": 24,
+          "x-ajouter": "Ajouter une carte",
+          "items": {
+            "type": "object",
+            "title": "Carte",
+            "additionalProperties": false,
+            "properties": {
+              "titre": {
+                "type": "string",
+                "title": "Titre",
+                "maxLength": 90
+              },
+              "etiquette": {
+                "type": "string",
+                "title": "Étiquette",
+                "description": "Petit mot posé sur la carte : « Nouveau », « Sur devis ».",
+                "maxLength": 24,
+                "x-ajouter": "Ajouter une étiquette"
+              },
+              "texte": {
+                "type": "string",
+                "title": "Texte",
+                "maxLength": 400,
+                "x-widget": "textarea"
+              },
+              "photo": {
+                "type": "string",
+                "title": "Photo",
+                "maxLength": 120,
+                "pattern": "^(uploads/[a-z0-9][a-z0-9_-]{0,99}\\.(jpg|jpeg|png))?$",
+                "x-widget": "image"
+              },
+              "alt": {
+                "type": "string",
+                "title": "Description de la photo",
+                "description": "Lue aux personnes qui ne voient pas la photo.",
+                "maxLength": 160,
+                "x-si": "photo",
+                "x-niveau": "plus"
+              },
+              "bouton": {
+                "type": "string",
+                "title": "Texte du lien",
+                "maxLength": 40,
+                "x-ajouter": "Ajouter un lien"
+              },
+              "lien": {
+                "type": "string",
+                "title": "Le lien ouvre",
+                "description": "Choisissez une page du site, ou collez une adresse complète.",
+                "maxLength": 300,
+                "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$",
+                "x-widget": "lien",
+                "x-si": "bouton"
+              }
+            }
+          }
+        }
+      }
+    },
+    "produits": {
+      "type": "object",
+      "title": "Produits et tarifs",
+      "description": "Une liste de produits avec leur prix.",
+      "x-icone": "etiquette",
+      "x-famille": "listes",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 120
+        },
+        "presentation": {
+          "type": "string",
+          "title": "Présentation",
+          "enum": [
+            "photos",
+            "tarif"
+          ],
+          "x-enumLabels": {
+            "photos": "Avec photos",
+            "tarif": "Liste de prix"
+          }
+        },
+        "produits": {
+          "type": "array",
+          "title": "Produits",
+          "maxItems": 80,
+          "x-ajouter": "Ajouter un produit",
+          "items": {
+            "type": "object",
+            "title": "Produit",
+            "additionalProperties": false,
+            "properties": {
+              "nom": {
+                "type": "string",
+                "title": "Nom",
+                "maxLength": 90
+              },
+              "prix": {
+                "type": "string",
+                "title": "Prix",
+                "description": "Écrit comme vous voulez : « 12 € », « à partir de 30 € ».",
+                "maxLength": 40
+              },
+              "etiquette": {
+                "type": "string",
+                "title": "Étiquette",
+                "maxLength": 24,
+                "x-ajouter": "Ajouter une étiquette"
+              },
+              "description": {
+                "type": "string",
+                "title": "Description",
+                "maxLength": 300,
+                "x-widget": "textarea"
+              },
+              "photo": {
+                "type": "string",
+                "title": "Photo",
+                "maxLength": 120,
+                "pattern": "^(uploads/[a-z0-9][a-z0-9_-]{0,99}\\.(jpg|jpeg|png))?$",
+                "x-widget": "image"
+              },
+              "alt": {
+                "type": "string",
+                "title": "Description de la photo",
+                "description": "Lue aux personnes qui ne voient pas la photo.",
+                "maxLength": 160,
+                "x-si": "photo",
+                "x-niveau": "plus"
+              }
+            }
+          }
+        }
+      }
+    },
+    "etiquettes": {
+      "type": "object",
+      "title": "Étiquettes",
+      "description": "Des mots-clés côte à côte : matières, zones, services.",
+      "x-icone": "etiquette",
+      "x-famille": "listes",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 120
+        },
+        "etiquettes": {
+          "type": "array",
+          "title": "Étiquettes",
+          "maxItems": 40,
+          "x-ajouter": "Ajouter une étiquette",
+          "items": {
+            "type": "string",
+            "title": "Étiquette",
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "object",
+      "title": "Questions et réponses",
+      "description": "Des questions qui s'ouvrent au clic.",
+      "x-icone": "infos",
+      "x-famille": "listes",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 120
+        },
+        "questions": {
+          "type": "array",
+          "title": "Questions",
+          "maxItems": 40,
+          "x-ajouter": "Ajouter une question",
+          "items": {
+            "type": "object",
+            "title": "Question",
+            "additionalProperties": false,
+            "properties": {
+              "question": {
+                "type": "string",
+                "title": "Question",
+                "maxLength": 160
+              },
+              "reponse": {
+                "type": "string",
+                "title": "Réponse",
+                "maxLength": 1200,
+                "x-widget": "textarea"
+              }
+            }
+          }
+        }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "title": "Citation",
+      "description": "Une phrase mise en avant, avec son auteur.",
+      "x-icone": "panneau",
+      "x-famille": "texte",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "texte": {
+          "type": "string",
+          "title": "Phrase",
+          "description": "Seulement une vraie phrase, avec l'accord de son auteur.",
+          "maxLength": 400,
+          "x-widget": "textarea"
+        },
+        "auteur": {
+          "type": "string",
+          "title": "Auteur",
+          "maxLength": 90
+        }
+      }
+    },
+    "bouton": {
+      "type": "object",
+      "title": "Bouton",
+      "description": "Un seul bouton bien visible.",
+      "x-icone": "panneau",
+      "x-famille": "action",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "libelle": {
+          "type": "string",
+          "title": "Texte du bouton",
+          "maxLength": 40
+        },
+        "lien": {
+          "type": "string",
+          "title": "Le bouton ouvre",
+          "description": "Choisissez une page du site, ou collez une adresse complète.",
+          "maxLength": 300,
+          "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$",
+          "x-widget": "lien"
+        },
+        "style": {
+          "type": "string",
+          "title": "Style",
+          "enum": [
+            "plein",
+            "contour"
+          ],
+          "x-enumLabels": {
+            "plein": "Plein",
+            "contour": "Contour"
+          }
+        },
+        "place": {
+          "type": "string",
+          "title": "Position",
+          "enum": [
+            "gauche",
+            "centre"
+          ],
+          "x-enumLabels": {
+            "gauche": "À gauche",
+            "centre": "Au centre"
+          },
+          "x-niveau": "plus"
+        }
+      }
+    },
+    "appel": {
+      "type": "object",
+      "title": "Bandeau d'appel",
+      "description": "Une bande de couleur qui invite à agir.",
+      "x-icone": "midi",
+      "x-famille": "action",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 120
+        },
+        "texte": {
+          "type": "string",
+          "title": "Texte",
+          "maxLength": 260,
+          "x-widget": "textarea"
+        },
+        "bouton": {
+          "type": "string",
+          "title": "Texte du bouton",
+          "maxLength": 40
+        },
+        "lien": {
+          "type": "string",
+          "title": "Le bouton ouvre",
+          "description": "Choisissez une page du site, ou collez une adresse complète.",
+          "maxLength": 300,
+          "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$",
+          "x-widget": "lien",
+          "x-si": "bouton"
+        }
+      }
+    },
+    "contact": {
+      "type": "object",
+      "title": "Coordonnées",
+      "description": "Téléphone, email, adresse et horaires, repris des infos du site.",
+      "x-icone": "horaires",
+      "x-famille": "action",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "titre": {
+          "type": "string",
+          "title": "Titre",
+          "maxLength": 120
+        },
+        "texte": {
+          "type": "string",
+          "title": "Texte",
+          "maxLength": 400,
+          "x-widget": "textarea"
+        },
+        "horaires": {
+          "type": "boolean",
+          "title": "Afficher les horaires"
+        },
+        "carte": {
+          "type": "boolean",
+          "title": "Afficher un lien vers le plan"
+        }
+      }
+    },
+    "separateur": {
+      "type": "object",
+      "title": "Séparation",
+      "description": "Un espace ou un trait entre deux parties.",
+      "x-icone": "reglages",
+      "x-famille": "texte",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "style": {
+          "type": "string",
+          "title": "Style",
+          "enum": [
+            "espace",
+            "trait"
+          ],
+          "x-enumLabels": {
+            "espace": "Espace",
+            "trait": "Trait"
+          }
+        }
+      }
+    }
+  }
+}

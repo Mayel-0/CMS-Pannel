@@ -55,6 +55,7 @@ type Account struct {
 	Email      string
 	SiteID     string
 	Generation int64 // change à chaque réémission : invalide les sessions en cours
+	Role       Role
 }
 
 // Store ouvre la base des comptes.
@@ -87,6 +88,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := createStudio(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	now := func() time.Time { return time.Now().UTC() }
 	return &Store{db: db, now: now, challenges: newChallenges(func() time.Time { return now() })}, nil
 }
@@ -113,6 +118,7 @@ func addMissingColumns(db *sql.DB) error {
 	for _, c := range []struct{ name, ddl string }{
 		{"enrol_expires", "TEXT"},
 		{"generation", "INTEGER NOT NULL DEFAULT 0"},
+		{"role", "TEXT NOT NULL DEFAULT 'client'"}, // comptes d'avant la v1.5 : tous des clients
 	} {
 		var n int
 		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = ?`, c.name).Scan(&n); err != nil {
@@ -148,12 +154,16 @@ func hashToken(token string) string {
 // usage unique, à remettre au client : il sert à importer sa paire de clés.
 // Seul le hachage du jeton est stocké.
 func (s *Store) CreateAccount(ctx context.Context, email, siteID string) (string, error) {
+	if strings.TrimSpace(siteID) == "" {
+		return "", errors.New("identifiant de site manquant")
+	}
+	return s.insertAccount(ctx, email, siteID, RoleClient)
+}
+
+func (s *Store) insertAccount(ctx context.Context, email, siteID string, role Role) (string, error) {
 	addr, err := normalizeEmail(email)
 	if err != nil {
 		return "", err
-	}
-	if strings.TrimSpace(siteID) == "" {
-		return "", errors.New("identifiant de site manquant")
 	}
 	token, err := newEnrolToken()
 	if err != nil {
@@ -161,8 +171,8 @@ func (s *Store) CreateAccount(ctx context.Context, email, siteID string) (string
 	}
 	now := s.now()
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO accounts (email, site_id, enrol_hash, enrol_expires, created_at) VALUES (?, ?, ?, ?, ?)`,
-		addr, siteID, hashToken(token), now.Add(EnrolTokenTTL).Format(time.RFC3339), now.Format(time.RFC3339))
+		`INSERT INTO accounts (email, site_id, enrol_hash, enrol_expires, created_at, role) VALUES (?, ?, ?, ?, ?, ?)`,
+		addr, siteID, hashToken(token), now.Add(EnrolTokenTTL).Format(time.RFC3339), now.Format(time.RFC3339), string(role))
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return "", ErrAccountExists
@@ -298,9 +308,9 @@ func (s *Store) Authenticate(ctx context.Context, email, nonce string, signature
 	var acc Account
 	var pub []byte
 	err = s.db.QueryRowContext(ctx,
-		`SELECT id, email, site_id, public_key, generation FROM accounts
+		`SELECT id, email, site_id, public_key, generation, role FROM accounts
 		 WHERE email = ? AND revoked_at IS NULL AND public_key IS NOT NULL`, addr).
-		Scan(&acc.ID, &acc.Email, &acc.SiteID, &pub, &acc.Generation)
+		Scan(&acc.ID, &acc.Email, &acc.SiteID, &pub, &acc.Generation, &acc.Role)
 	if err != nil || len(pub) != ed25519.PublicKeySize ||
 		!ed25519.Verify(ed25519.PublicKey(pub), SignedMessage(nonce), signature) {
 		return Account{}, ErrInvalidCredentials

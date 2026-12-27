@@ -44,6 +44,9 @@ type Registry struct {
 	contact string
 }
 
+// Empty renvoie un registre sans site : version locale, où tout se crée depuis le panel.
+func Empty() *Registry { return &Registry{sites: map[string]Site{}} }
+
 // Contact renvoie l'adresse proposée aux clients (« Écrire à Maël »), vide si non configurée.
 func (r *Registry) Contact() string { return r.contact }
 

@@ -28,7 +28,12 @@ type KeyAuthenticator interface {
 type Handler struct {
 	svc  *Service
 	keys KeyAuthenticator
+	// insecure : cookie sans « Secure », seulement pour une copie locale en http://localhost (Safari le refuse sinon).
+	insecure bool
 }
+
+// AllowLocalHTTP autorise le cookie de session sans HTTPS. Réservé au mode local, qui n'écoute que sur la machine.
+func (h *Handler) AllowLocalHTTP() { h.insecure = true }
 
 // NewHandler assemble le service de codes et la vérification de clé.
 func NewHandler(svc *Service, keys KeyAuthenticator) *Handler {
@@ -136,7 +141,7 @@ func (h *Handler) verify(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{
 			Name: cookieName, Value: sess.Token, Path: "/",
 			MaxAge:   int(sessionTTL / time.Second),
-			HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
+			HttpOnly: true, Secure: !h.insecure, SameSite: http.SameSiteStrictMode,
 		})
 		writeJSON(w, http.StatusOK, map[string]string{"csrf": sess.CSRF, "email": sess.Identity.Email})
 	}
@@ -148,7 +153,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: cookieName, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
+		HttpOnly: true, Secure: !h.insecure, SameSite: http.SameSiteStrictMode,
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"message": "Vous êtes déconnecté."})
 }
@@ -184,5 +189,5 @@ func reply(w http.ResponseWriter, code int, msg string) {
 
 func fail(w http.ResponseWriter, what string, err error) {
 	log.Printf("auth : %s : %v", what, err)
-	reply(w, http.StatusInternalServerError, "Une erreur est survenue, Maël a été prévenu.")
+	reply(w, http.StatusInternalServerError, "Une erreur est survenue. Réessayez dans un instant.")
 }

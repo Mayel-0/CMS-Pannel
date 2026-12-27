@@ -33,10 +33,14 @@ type page struct {
 	URL    string `json:"url,omitempty"`
 	// Catalogue : page affichée comme une liste de produits (Produits), à part des autres pages.
 	Catalogue bool `json:"catalogue,omitempty"`
+	// Blocs, Masque : pages des sites créés depuis le panel (package blocs).
+	Blocs  bool `json:"blocs,omitempty"`
+	Masque bool `json:"masque,omitempty"`
 }
 
 type siteManifest struct {
 	SchemaVersion int    `json:"schemaVersion"`
+	Constructeur  bool   `json:"constructeur,omitempty"`
 	Pages         []page `json:"pages"`
 }
 
@@ -54,6 +58,11 @@ type HistoryFunc func(r *http.Request) ([]history.Entry, error)
 type SiteInfo struct {
 	Name    string
 	Contact string
+	ID      string
+	Mode    string // « fichiers » ou « github » (sites créés depuis le panel), vide sinon
+	Repo    string // dépôt relié, affiché à qui gère le site
+	Manage  bool   // peut créer des pages et restaurer une version
+	Public  string // adresse publique, vide si le site n'est pas en ligne
 }
 
 // InfoFunc renvoie les informations du site du compte connecté.
@@ -63,7 +72,24 @@ type InfoFunc func(r *http.Request) SiteInfo
 // Elle ne doit jamais faire échouer l'enregistrement : la page est déjà en ligne.
 type AfterSaveFunc func(r *http.Request, pageID string)
 
+// DirectSave enregistre une page d'un site créé depuis le panel (fichiers et versions, et commit GitHub si relié).
+// Son erreur peut porter un message pour la personne (UserError).
+type DirectSave func(r *http.Request, pageID, path string, content []byte) error
+
+// UserError est une erreur dont le message est écrit pour la personne connectée.
+type UserError struct {
+	Code    int
+	Message string
+}
+
+func (e *UserError) Error() string { return e.Message }
+
+// ErrUnchanged : rien n'a changé, rien n'a été enregistré.
+var ErrUnchanged = errors.New("aucune modification")
+
 type handler struct {
+	direct    func(r *http.Request) DirectSave
+	canUpload func(r *http.Request) error
 	resolve   SiteResolver
 	afterSave AfterSaveFunc
 	publish   PublishFunc
@@ -85,6 +111,17 @@ func WithAfterSave(f AfterSaveFunc) Option {
 // WithHistory active GET /api/history. Il n'existe aucune route de retour arrière : la restauration est réservée à Maël.
 func WithHistory(f HistoryFunc) Option {
 	return func(h *handler) { h.history = f }
+}
+
+// WithDirectSave branche les sites créés depuis le panel. f renvoie nil pour les sites de sites.yaml,
+// qui gardent leur publication habituelle.
+func WithDirectSave(f func(r *http.Request) DirectSave) Option {
+	return func(h *handler) { h.direct = f }
+}
+
+// WithUploadCheck refuse un envoi d'image (place occupée par le site).
+func WithUploadCheck(f func(r *http.Request) error) Option {
+	return func(h *handler) { h.canUpload = f }
 }
 
 // Option complète le handler (publication Git, alerte email).
@@ -142,6 +179,11 @@ type siteResponse struct {
 	siteManifest
 	Name    string `json:"name,omitempty"`
 	Contact string `json:"contact,omitempty"`
+	ID      string `json:"id,omitempty"`
+	Mode    string `json:"mode,omitempty"`
+	Repo    string `json:"depot,omitempty"`
+	Manage  bool   `json:"gerer,omitempty"`
+	Public  string `json:"adresse,omitempty"`
 }
 
 func (h *handler) getSite(w http.ResponseWriter, r *http.Request, st store.ContentStore) {
@@ -153,7 +195,8 @@ func (h *handler) getSite(w http.ResponseWriter, r *http.Request, st store.Conte
 	resp := siteResponse{siteManifest: m}
 	if h.info != nil {
 		info := h.info(r)
-		resp.Name, resp.Contact = info.Name, info.Contact
+		resp.Name, resp.Contact, resp.ID = info.Name, info.Contact, info.ID
+		resp.Mode, resp.Repo, resp.Manage, resp.Public = info.Mode, info.Repo, info.Manage, info.Public
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -221,6 +264,12 @@ func (h *handler) putPage(w http.ResponseWriter, r *http.Request, st store.Conte
 		return
 	}
 	pretty.WriteByte('\n')
+	if h.direct != nil {
+		if save := h.direct(r); save != nil {
+			h.saveDirect(w, r, save, p, pretty.Bytes())
+			return
+		}
+	}
 	if h.publish == nil {
 		if err := st.Write(contentDir+p.File, pretty.Bytes()); err != nil {
 			serverError(w, "écriture", err)
@@ -231,6 +280,21 @@ func (h *handler) putPage(w http.ResponseWriter, r *http.Request, st store.Conte
 		return
 	}
 	h.publishPage(w, r, st, p, pretty.Bytes())
+}
+
+func (h *handler) saveDirect(w http.ResponseWriter, r *http.Request, save DirectSave, p page, content []byte) {
+	err := save(r, p.ID, contentDir+p.File, content)
+	var ue *UserError
+	switch {
+	case errors.Is(err, ErrUnchanged):
+		writeJSON(w, http.StatusOK, map[string]string{"message": "Aucune modification à enregistrer."})
+	case errors.As(err, &ue):
+		writeError(w, ue.Code, ue.Message)
+	case err != nil:
+		serverError(w, "enregistrement direct", err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]string{"message": "Page enregistrée."})
+	}
 }
 
 const forwardedMsg = "L'enregistrement a échoué : l'erreur a été transmise à Maël par email, il s'en occupe au plus vite."
@@ -340,5 +404,5 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 // serverError journalise le détail côté serveur et ne renvoie rien de technique au client.
 func serverError(w http.ResponseWriter, what string, err error) {
 	log.Printf("api : %s : %v", what, err)
-	writeError(w, http.StatusInternalServerError, "Une erreur est survenue, Maël a été prévenu.")
+	writeError(w, http.StatusInternalServerError, "Une erreur est survenue. Réessayez dans un instant.")
 }

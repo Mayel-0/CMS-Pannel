@@ -16,6 +16,7 @@ import (
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
 	"github.com/Mayel-0/CMS-Pannel/internal/history"
 	"github.com/Mayel-0/CMS-Pannel/internal/publish"
+	"github.com/Mayel-0/CMS-Pannel/internal/studio"
 )
 
 const (
@@ -27,6 +28,7 @@ const (
 // publishing publie les pages sur le clone Git du site du compte connecté et prévient Maël par email.
 type publishing struct {
 	reg     *config.Registry
+	studio  *studio.Service
 	mailer  auth.Mailer
 	alertTo string
 	token   string
@@ -34,12 +36,12 @@ type publishing struct {
 	locks   sync.Map                                   // identifiant de site -> *sync.Mutex : un seul git à la fois par clone
 }
 
-func publishingFromEnv(reg *config.Registry, m auth.Mailer) *publishing {
+func publishingFromEnv(reg *config.Registry, st *studio.Service, m auth.Mailer) *publishing {
 	to := os.Getenv("CMS_ALERT_TO")
-	if to == "" {
+	p := &publishing{reg: reg, studio: st, mailer: m, alertTo: to, token: os.Getenv("CMS_GIT_TOKEN")}
+	if to == "" && p.enabled() {
 		log.Print("attention : CMS_ALERT_TO absent, aucune alerte d'erreur ne sera envoyée")
 	}
-	p := &publishing{reg: reg, mailer: m, alertTo: to, token: os.Getenv("CMS_GIT_TOKEN")}
 	p.site = p.siteOfSession
 	return p
 }
@@ -55,8 +57,6 @@ func (p *publishing) enabled() bool {
 }
 
 func (p *publishing) option() api.Option { return api.WithPublishing(p.publish, p.alert) }
-
-func (p *publishing) historyOption() api.Option { return api.WithHistory(p.history) }
 
 // history lit le journal du site de la session (jamais d'un paramètre de la requête). Même verrou que la
 // publication : git ne doit pas lire pendant un changement de branche.
@@ -122,17 +122,16 @@ func logPublish(siteID string, pages []publish.Page, res publish.Result, err err
 		siteID, strings.Join(ids, ","), res.Branch, state, waited.Round(time.Millisecond), total.Round(time.Millisecond))
 }
 
-// siteOfSession déduit le site de la session, jamais de la requête.
+// siteOfSession : même règle d'accès que le reste du panel (studio.Acces). Pour un client, le site vient du compte.
 func (p *publishing) siteOfSession(r *http.Request) (config.Site, error) {
-	sess, ok := auth.SessionFrom(r)
+	c, ok := p.studio.Acces(r)
 	if !ok {
-		return config.Site{}, fmt.Errorf("session absente")
+		return config.Site{}, fmt.Errorf("session absente ou site refusé")
 	}
-	site, ok := p.reg.Lookup(sess.Identity.SiteID)
-	if !ok || site.Repo == "" {
-		return config.Site{}, fmt.Errorf("site %q sans dépôt de travail", sess.Identity.SiteID)
+	if c.Static == nil || c.Static.Repo == "" {
+		return config.Site{}, fmt.Errorf("site %q sans dépôt de travail", c.ID)
 	}
-	return site, nil
+	return *c.Static, nil
 }
 
 // alert envoie l'email à Maël. Un échec d'envoi est journalisé : la branche reste de toute façon.
