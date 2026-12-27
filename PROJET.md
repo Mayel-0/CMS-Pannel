@@ -17,7 +17,9 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - Schémas et `x-widget` / `x-enumLabels` : `docs/METHODO-SITE-DYNAMIQUE.md`
 
 ## État
-- **v1.6 (27/12/2026), même branche `v1.5`, commitée en local, pas poussée, pas en ligne** : gestion complète des comptes et des clés (`internal/studio/gestion.go`, `internal/accounts/gestion.go`, `Comptes.tsx`), code avant action sensible (`Confirmation.tsx`), « Changer ma clé » (`MaCle.tsx`), 5 failles corrigées, dont une déjà présente en v1.4.1 (`docs/SECURITE.md`), logo et favicon (`design/logo/`, `web/src/Logo.tsx`, `web/public/`). Script : `scripts/maj-cms-v16.sh` (remplace `maj-cms-v15.sh`, part de la v1.4.1 ou de la v1.5)
+- **v1.7 (27/12/2026), branche `v1.7`, commitée en local, pas poussée, pas en ligne** : deuxième audit (`docs/AUDIT.md`, 12 défauts corrigés), `internal/photo`, `panel sauvegarde`, service enfermé et limité en mémoire, sauvegarde chaque nuit. Script : `scripts/maj-cms-v17.sh` (part de n'importe quelle version depuis la v1.4.1)
+- v1.6 : en ligne depuis le 27/12/2026 à midi
+- **v1.6 (27/12/2026), même branche `v1.5`, commitée en local, poussée et en ligne** : gestion complète des comptes et des clés (`internal/studio/gestion.go`, `internal/accounts/gestion.go`, `Comptes.tsx`), code avant action sensible (`Confirmation.tsx`), « Changer ma clé » (`MaCle.tsx`), 5 failles corrigées, dont une déjà présente en v1.4.1 (`docs/SECURITE.md`), logo et favicon (`design/logo/`, `web/src/Logo.tsx`, `web/public/`).
 - **v1.5 (27/12/2026), branche `v1.5`, commitée en local, pas poussée, pas en ligne** : rôles client / créateur / administrateur, inscription, création de sites et de pages, 16 blocs, modes Fichiers et GitHub, versions avec retour arrière, import/export, comptes clients depuis le panel, version locale (`make local`).
 - v1.4 et v1.4.1 : en ligne
 - Fait : connexion par clé + code, enregistrement par page avec publication Git, historique, éditeur v1 (MAEL-441 à 443), finitions v1.1 (MAEL-445 : sections façon éditeur de thème, annuler/rétablir, aperçu Ordinateur/Mobile partout, correctifs écran étroit)
@@ -52,4 +54,4 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - 2026-12-22 · En-tête v1.4.1 : « Menu » en icône seule sous 1600 px, libellé « Page » masqué sous 1280 px, Ordinateur/Mobile en icônes de 900 à 1023 px (écarts à design/v1.2 pour tenir sans chevauchement) (Paul, MAEL-461)
 
 ## Prochaine étape
-Maël teste la v1.6 en local (`make local`), puis fusion de la branche `v1.5` dans `main`, push, et `maj-cms-v16.sh` sur server-pro. Ensuite, au choix : créer l'application OAuth GitHub (`CMS_GITHUB_CLIENT_ID`), sauvegarder `coffre.key`, `sites/` et `versions/`, choisir une licence avant de rendre le dépôt public.
+Fusion de `v1.7` dans `main`, push, `maj-cms-v17.sh` puis `durcir-serveur.sh` sur server-pro, et réouverture des inscriptions. Ensuite, au choix : créer l'application OAuth GitHub (`CMS_GITHUB_CLIENT_ID`), sauvegarder `coffre.key`, `sites/` et `versions/`, choisir une licence avant de rendre le dépôt public.

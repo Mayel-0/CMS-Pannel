@@ -23,6 +23,7 @@
 | `GET /api/comptes` | session administrateur | comptes, dernières actions, état des inscriptions |
 | `POST /api/comptes`, `/api/comptes/{code,couper,deconnecter,regler,supprimer}`, `PATCH /api/reglages` | session administrateur (+ CSRF), code récent | gérer les comptes ; refusé sur un compte administrateur |
 | `GET /healthz` | public | état |
+| CLI `panel sauvegarde` | accès shell | copie vérifiée de la base |
 | CLI `panel account create\|revoke\|reissue\|role` | accès shell à la VM seulement | seule façon de donner le rôle administrateur |
 
 ## Modèle de menaces (court)

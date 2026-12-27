@@ -35,6 +35,7 @@ internal/studio/    qui a accès à quoi, sites, pages, versions, GitHub, export
 internal/blocs/     schéma des blocs, modèles de pages, rendu HTML et CSS
 internal/github/    API GitHub (commits sans clone ni programme git)
 internal/versions/  versions en fichiers · internal/coffre/ chiffrement des jetons
+internal/photo/     nettoyage des images venues d'ailleurs
 internal/api/       lecture et écriture des pages, validation JSON Schema, images
 internal/publish/   publication Git des sites clients suivis
 internal/auth/      clé + code, sessions, CSRF · internal/accounts/ comptes (SQLite)
@@ -50,6 +51,7 @@ Les formulaires de l'éditeur sont générés depuis les schémas JSON : ajouter
 | `make local` | construit et lance la version locale |
 | `make build` | construit l'interface puis `bin/panel`, qui l'embarque |
 | `make test` | tests de l'interface et du serveur (lancer `make build` une fois avant) |
+| `make securite` | failles des dépendances, accès concurrents, essais aléatoires |
 | `make release` | un programme par système dans `dist/` (Mac, Linux, Windows) |
 
 ## Documentation
@@ -61,6 +63,7 @@ Les formulaires de l'éditeur sont générés depuis les schémas JSON : ajouter
 | Rendre un site React dynamique (JSON, schémas, Nginx), ajouter un bloc | [`docs/METHODO-SITE-DYNAMIQUE.md`](docs/METHODO-SITE-DYNAMIQUE.md) |
 | Sécurité : ce qui est protégé, et comment | [`docs/SECURITE.md`](docs/SECURITE.md), [`docs/REVUE-SECURITE.md`](docs/REVUE-SECURITE.md) |
 | Logo, favicon, règles d'usage | [`design/logo/LISEZ-MOI.md`](design/logo/LISEZ-MOI.md) |
+| Dernier audit : attaques essayées et résultats | [`docs/AUDIT.md`](docs/AUDIT.md) |
 | Décisions prises et pourquoi | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 | Restaurer le site d'un client suivi | [`docs/RESTAURATION.md`](docs/RESTAURATION.md) |
 

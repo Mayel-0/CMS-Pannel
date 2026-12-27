@@ -17,7 +17,7 @@ import (
 // verifierCout calcule AVANT de valider le travail maximal, et refuse au-delà. La validation ne peut pas être
 // interrompue une fois lancée.
 const (
-	maxTravail  = 3_000_000   // nœuds du schéma (renvois dépliés) × nœuds du document
+	maxTravail  = 1_500_000   // nœuds du schéma (renvois dépliés) × nœuds du document
 	maxSchema   = 20_000      // nœuds du schéma, renvois dépliés (la plus grosse page réelle : 900)
 	maxRegle    = 150_000_000 // instructions des expressions (renvois dépliés) × longueur totale des textes
 	maxListe    = 200         // éléments d'une liste dans une page en blocs (le schéma s'arrête à 80)

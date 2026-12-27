@@ -5,6 +5,12 @@
 - PC de Maël : clés privées dans `06_Cles-Clients/` (jamais copié sur le serveur ni dans Git).
 - Une ancienne base contenant la colonne `private_key` est nettoyée automatiquement à l'ouverture du panel (la colonne est supprimée avec ses valeurs). Penser à écraser les anciennes sauvegardes de `accounts.db`.
 
+## Service enfermé et sauvegarde (v1.7)
+- `scripts/cms-panel-durcissement.conf` : mémoire (380 Mo) et processeur limités, appels système filtrés, ni clés TLS, ni Docker, ni PostgreSQL, ni réseau privé, ni métadonnées du cloud. Note `systemd-analyze security` : de 8,3 à environ 1,8.
+- `/etc/cms-panel.env` en `600 root:root` : systemd le lit, le panel ne peut pas l'ouvrir.
+- `cms-sauvegarde.timer`, chaque nuit : base (copie vérifiée), sites, versions, contenu suivi, dans `/var/backups/cms` (root seul, 14 jours). Cela protège d'une erreur, pas de la perte du serveur : garder aussi la copie sur le Mac.
+- Restaurer : arrêter le panel, extraire l'archive voulue, remettre `accounts.db` (`cms:cms`, `600`), `sites/` et `versions/`, redémarrer.
+
 ## Permissions Unix (VM)
 Utilisateur dédié sans shell, qui n'écrit que dans `content/` et `uploads/` des sites :
 
@@ -67,7 +73,9 @@ Les sessions sont dans la base : celles de la sauvegarde encore valides (moins d
 - Rôle administrateur : jamais donné ni retiré par le panel.
 - Chaque action est notée (date, auteur, action, compte) dans `accounts.db`, en `600`.
 
-## Audit du 27/12/2026 (méthode de Max, copie locale, rien sur le serveur en ligne)
+Deuxième audit, plus poussé, le soir même : [AUDIT.md](AUDIT.md).
+
+## Premier audit du 27/12/2026 (méthode de Max, copie locale, rien sur le serveur en ligne)
 37 attaques rejouées après correction, aucune ne passe : accès croisés, élévation de rôle, champs en trop, CSRF, rejeu de code, force brute, chemins, archives piégées, SSRF, XSS, injection dans les emails, DNS rebinding. Cinq défauts trouvés et corrigés. Quatre viennent de la v1.5 (ouverture aux créateurs) ; celui des photos existait déjà en v1.4.1, pour un client connecté :
 
 | Défaut | Gravité | Correction |

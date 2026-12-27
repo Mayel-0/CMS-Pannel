@@ -1,5 +1,5 @@
 # L'interface React doit être construite avant le binaire Go (elle y est embarquée).
-.PHONY: web build test local release
+.PHONY: web build test securite local release
 
 web:
 	cd web && npm ci && npm run build
@@ -10,6 +10,14 @@ build: web
 test:
 	cd web && npm test
 	go test ./...
+
+# Failles connues des dépendances, accès concurrents, et essais aléatoires sur ce qui lit des données inconnues.
+securite:
+	cd web && npm audit
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+	go test -race ./...
+	go test -run xxx -fuzz FuzzNettoyer -fuzztime 60s ./internal/photo
+	go test -run xxx -fuzz FuzzValidate -fuzztime 60s ./internal/api
 
 # Version locale : tout reste dans donnees-cms/ (ignoré par Git), rien n'est relié au panel en ligne.
 local: build

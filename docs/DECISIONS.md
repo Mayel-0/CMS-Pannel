@@ -43,6 +43,12 @@ Dernière mise à jour : 27 décembre 2026.
 - Le site affiche le brouillon via React (texte échappé) ; repère dessiné par le pont en CSSOM (`adoptedStyleSheets`), compatible avec la CSP stricte du site.
 - Un clic sur un texte d'une autre page (ex. téléphone de `global` vu depuis l'accueil) est ignoré dans cette v1.
 
+## Blindage (v1.7, 2026-12-27)
+- **Pas de blocage par adresse à l'activation** : le code ne se devine pas, et le blocage servait surtout à gêner un client.
+- **Photos importées nettoyées sans perte** plutôt que recompressées : même qualité, sens de prise de vue gardé.
+- **Limites pensées pour un serveur de 1 Go partagé** : une vérification, un décodage de photo à la fois, deux calculs en tout.
+- **Service systemd enfermé** : une faille dans le panel ne donne pas accès aux autres sites.
+
 ## Gestion des comptes et logo (v1.6, 2026-12-27)
 - **Tout gérer depuis le panel**, sauf le rôle administrateur : si le panel était pris, on ne pourrait pas s'y créer un second administrateur. À valider par Maël.
 - **Un code avant chaque action sensible** (15 min) plutôt qu'à chaque clic.
