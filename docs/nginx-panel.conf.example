@@ -30,6 +30,7 @@ server {
     # (le même que dans sites.yaml), jamais de joker.
     add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; frame-src https://crousty-test.mael-llado.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
 
+    # Rien à ajouter pour la v1.5 : l'inscription est sous /api/enrol, les sites créés sous /s/.
     # Connexion, envoi de codes et enrôlement : 5 requêtes/minute par IP (rafale de 5),
     # pour freiner l'énumération, le spam d'emails et l'essai de codes.
     location ~ ^/api/(login|enrol) {

@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -263,6 +264,55 @@ func TestIsolationEntreComptes(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin.refuse(404, "GET", "/api/comptes", nil)
+}
+
+// Le site d'un vrai client (sites.yaml + dépôt Git) garde sa publication d'avant la v1.5, pour lui et pour l'administrateur.
+func TestSiteSuiviGardeSaPublicationGit(t *testing.T) {
+	b := nouveauBanc(t, false)
+	repo := t.TempDir()
+	git := func(args ...string) string {
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		cmd.Dir = repo
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v : %v %s", args, err, out)
+		}
+		return string(out)
+	}
+	if out, err := exec.Command("cp", "-r", filepath.Join(b.suivi, "content"), repo).CombinedOutput(); err != nil {
+		t.Fatalf("%s", out)
+	}
+	git("init", "-q", "-b", "main")
+	git("add", "-A")
+	git("commit", "-q", "-m", "début")
+	cfg := filepath.Join(t.TempDir(), "sites.yaml")
+	if err := os.WriteFile(cfg, []byte("sites:\n  - id: vrai-client\n    dir: "+b.suivi+"\n    domain: client.test\n    repo: "+repo+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := config.Load(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.app.close()
+	if b.app, err = newApp(appConfig{reg: reg, db: filepath.Join(b.data, "accounts.db"), data: b.data, mailer: b.boite, signup: true}); err != nil {
+		t.Fatal(err)
+	}
+	admin := b.admin()
+	cl := b.activer("client@test.fr", admin.ok("POST", "/api/comptes", map[string]string{"email": "client@test.fr", "site": "vrai-client"})["code"].(string))
+	cl.ok("PUT", "/api/pages/accueil", map[string]string{"titre": "par le client"})
+	admin.ok("PUT", "/api/pages/accueil?site=vrai-client", map[string]string{"titre": "par Maël"})
+	if log := git("log", "--format=%s %b", "-3"); !strings.Contains(log, "Par: client@test.fr") || !strings.Contains(log, "Par: mael@test.fr") {
+		t.Errorf("journal : %s", log)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(b.suivi, "content/accueil.json")); !strings.Contains(string(raw), "par Maël") {
+		t.Errorf("fichier servi : %s", raw)
+	}
+	if n := len(cl.ok("GET", "/api/history", nil)["entries"].([]any)); n != 2 {
+		t.Errorf("%d entrées au journal", n)
+	}
+	// Un site créé dans le panel n'utilise pas ce circuit, même quand un autre site en a un.
+	id := admin.site("Autre")
+	admin.ok("PUT", "/api/pages/accueil?site="+id, contenu("Autre"))
 }
 
 func TestClientSurUnSiteCreeDansLePanel(t *testing.T) {

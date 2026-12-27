@@ -13,8 +13,14 @@
 | `GET /api/site`, `GET/PUT /api/pages/{id}` | session (+ CSRF en écriture) | contenu du **site du compte** |
 | `POST /api/uploads`, `GET /api/uploads/{name}` | session (+ CSRF) | images (jpeg/png, 5 Mio, 16 Mpx, nom aléatoire) |
 | `GET /api/history` | session | journal en lecture du site du compte |
+| `GET /api/options` | public | inscription ouverte ou non, version locale ou non |
+| `POST /api/enrol/demande` | public, limité | inscription d'un créateur (code envoyé à l'adresse) |
+| `GET /s/{site}/…` | public | site créé dans le panel, seulement s'il est mis en ligne par l'administrateur |
+| `GET /api/moi`, `POST /api/apercu` | session | rôle et sites du compte ; aperçu d'un brouillon, rien n'est écrit |
+| `/api/sites…`, `POST/PATCH/DELETE /api/pages…`, `POST /api/versions/{v}/restaurer`, `/api/github…`, `DELETE /api/moi` | session créateur ou administrateur (+ CSRF) | studio, sur ses propres sites |
+| `/api/comptes…` | session administrateur (+ CSRF) | créer un client, nouveau code, couper un accès |
 | `GET /healthz` | public | état |
-| CLI `panel account create\|revoke\|reissue` | accès shell à la VM seulement | seule gestion des comptes, aucune inscription |
+| CLI `panel account create\|revoke\|reissue\|role` | accès shell à la VM seulement | seule façon de donner le rôle administrateur |
 
 ## Modèle de menaces (court)
 | Menace | Parade |

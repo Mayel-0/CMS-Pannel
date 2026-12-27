@@ -72,3 +72,19 @@ Nouveau champ : l'ajouter au schéma et à la valeur par défaut du site. Renomm
 - Le client ne voit que ses pages (test d'isolation).
 - Un JSON invalide est refusé.
 - Un redéploiement du site ne touche pas `content/`.
+
+## 11. Ajouter un bloc (v1.5)
+Pour les sites créés dans le panel (`docs/STUDIO.md`), un bloc = trois ajouts, sans toucher à l'éditeur :
+1. `internal/blocs/assets/page.schema.json` : une définition dans `$defs` (`title`, `description`, `x-icone`, `x-famille`, champs avec `maxLength`), son nom dans `items.properties.type.enum`, et sa ligne `if/then` dans `allOf`.
+2. `internal/blocs/assets/site.gohtml` : son affichage, dans le modèle `bloc`. Toujours passer par `texte`, `image` et `lien`, qui filtrent le contenu.
+3. `internal/blocs/assets/site.css` : son style, avec les variables du site.
+
+Les tests échouent si un bloc du schéma ne s'affiche pas. Marqueurs propres aux blocs :
+
+| Marqueur | Effet |
+|---|---|
+| `x-blocs` (racine) | page faite de blocs |
+| `x-familles` + `x-famille` | rangement dans la liste « Ajouter un bloc » |
+| `x-widget: "lien"` | choix d'une page du site, ou adresse, email, téléphone |
+| `x-widget: "couleur"` | couleur facultative |
+| `x-widget: "ligne"` | texte sur une seule ligne, même au-delà de 60 caractères |

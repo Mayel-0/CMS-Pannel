@@ -1,6 +1,6 @@
 # Décisions validées
 
-Dernière mise à jour : 3 décembre 2026.
+Dernière mise à jour : 27 décembre 2026.
 
 ## Connexion
 - Comptes créés **à la main** par Maël, aucune inscription.
@@ -42,3 +42,14 @@ Dernière mise à jour : 3 décembre 2026.
 - Les deux côtés vérifient l'origine exacte **et** la fenêtre émettrice ; aucun envoi vers `'*'` ; chemins limités à `[A-Za-z0-9_-]` séparés par des points.
 - Le site affiche le brouillon via React (texte échappé) ; repère dessiné par le pont en CSSOM (`adoptedStyleSheets`), compatible avec la CSP stricte du site.
 - Un clic sur un texte d'une autre page (ex. téléphone de `global` vu depuis l'accueil) est ignoré dans cette v1.
+
+## Panel ouvert et studio (v1.5, 2026-12-27)
+Demandé par Maël : créer des sites et des pages depuis le panel, avec ou sans GitHub, et pouvoir le montrer à des recruteurs.
+- **Trois rôles** : client (toujours créé et relié à son site par Maël), créateur (inscription libre), administrateur (ligne de commande seulement). Remplace « Comptes créés à la main, aucune inscription » pour les créateurs, pas pour les clients.
+- **Connexion inchangée pour tous** : clé + code. L'inscription prouve l'adresse email, puis la clé est créée dans le navigateur. Recevoir les emails d'un compte ne suffit pas à remplacer sa clé.
+- **Sites créés dans le panel** : pages en blocs, mêmes JSON que la méthode, HTML produit par le serveur, aucun script.
+- **Versions en fichiers** : copie complète des textes à chaque enregistrement, plutôt qu'un dépôt Git local. Rien à installer sur un PC, et une version reste lisible à la main.
+- **GitHub par son API**, sans clone : un commit par enregistrement, refus si le même texte a changé là-bas, jamais de push forcé.
+- **Rendre un site public sur le panel** : l'administrateur seul. Un inconnu ne peut pas publier une page sous le domaine de Maël ; il peut télécharger son site.
+- **Version locale** : même programme, écoute sur la machine seulement, codes dans le terminal.
+- **Sites suivis (Croustill' Pizza)** : rien ne change, ni la publication ni l'écran du client.

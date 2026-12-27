@@ -29,3 +29,7 @@ dist/
 # Playwright (web/e2e)
 test-results/
 playwright-report/
+
+# Version locale (panel local) et ses données
+/donnees-cms/
+coffre.key

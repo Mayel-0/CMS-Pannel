@@ -1,12 +1,13 @@
 # CMS-Pannel : panel de contenu des sites clients
 
-**Objectif** : le client modifie lui-même le contenu de son site (JSON versionné), dans un éditeur proche d'un éditeur de thème.
+**Objectif** : le client modifie lui-même le contenu de son site (JSON versionné), dans un éditeur proche d'un éditeur de thème. Depuis la v1.5, on peut aussi y créer un site bloc par bloc, en ligne ou sur son PC (démonstration pour la recherche d'alternance, et maintenance plus simple pour Maël).
 
 ## Stack
 Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`), CSS simple (`web/src/styles.css`, tokens de Léa) · Vitest + Testing Library.
 
 ## Carte du dépôt
 - `web/src/` : `Editor.tsx` (liste des sections → réglages d'une section), `EditorHeader.tsx` (page, état, annuler/rétablir, Enregistrer, menu), `FormField.tsx` (champs générés depuis le schéma), `Preview.tsx` (cadre d'aperçu + pont postMessage, taille Ordinateur/Mobile), `usePage.ts` + `undo.ts` (brouillon, historique), `testing.ts` (aides de test)
+- v1.5 : `internal/studio` (accès, sites, pages, versions, GitHub, comptes), `internal/blocs` (schéma, modèles, rendu), `internal/github`, `internal/versions`, `internal/coffre`, `cmd/panel/app.go` (assemblage) et `local.go` ; côté web : `VosSites.tsx`, `CreerSite.tsx`, `BlocEditor.tsx` + `blocs.ts`, `ApercuBlocs.tsx`, `GestionPages.tsx`, `ReglagesSite.tsx`, `ConnexionGitHub.tsx`, `Comptes.tsx`, `champs.tsx`. Règles : `docs/STUDIO.md`
 - `internal/api` (routes, validation du schéma), `internal/publish` (publication Git) · `docs/` (décisions, méthode site dynamique) · `design/` (maquette et passation de Léa)
 - Ne jamais lire : `web/node_modules/`, `internal/ui/static/` (build), `package-lock.json`, `accounts.db`, `.env`
 - Local seulement : `multica-context/` (contexte, vérifs, captures)
@@ -16,6 +17,8 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - Schémas et `x-widget` / `x-enumLabels` : `docs/METHODO-SITE-DYNAMIQUE.md`
 
 ## État
+- **v1.5 (27/12/2026), branche `v1.5`, commitée en local, pas poussée, pas en ligne** : rôles client / créateur / administrateur, inscription, création de sites et de pages, 16 blocs, modes Fichiers et GitHub, versions avec retour arrière, import/export, comptes clients depuis le panel, version locale (`make local`). Script de mise en ligne : `scripts/maj-cms-v15.sh`
+- v1.4 et v1.4.1 : en ligne
 - Fait : connexion par clé + code, enregistrement par page avec publication Git, historique, éditeur v1 (MAEL-441 à 443), finitions v1.1 (MAEL-445 : sections façon éditeur de thème, annuler/rétablir, aperçu Ordinateur/Mobile partout, correctifs écran étroit)
 - En cours : correctif `internal/publish` (commit à faire par Basile)
 - Fait, à commiter : v1.2 serveur (MAEL-450) : miniatures des images d'origine, assets gzip + cache 1 an, git borné après la limite, arrêt propre, sessions gardées dans `accounts.db`, journal d'enregistrement
@@ -25,7 +28,7 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - Fait, à commiter : v1.4.1 en-tête (MAEL-461) : la zone Page prend la place restante (conteneur `page`), « Produits » en icône seule sous 340 px de zone, « Menu » en icône sous 1600 px, libellé « Page » masqué sous 1280 px, Ordinateur/Mobile en icônes de 900 à 1023 px ; test Playwright `web/e2e/entete.e2e.ts` (`npm run test:e2e`)
 - À faire (mise en ligne v1.4) : `render:` dans `sites.yaml`, Node sur le serveur, `ReadWritePaths` du dossier servi, vhost Nginx du site (voir MAEL-456)
 
-- Mise en ligne v1.2 préparée (Hector, MAEL-453) : `~/cms/v12/maj-cms-v12.sh` sur server-pro, à lancer par Maël (sudo) ; binaire + manifest + 3 schémas, sauvegarde `/root/maj-cms-v12-<date>` avec accounts.db, retour arrière auto ; site non redéployé (inchangé)
+- Mise en ligne v1.2 préparée (Hector, MAEL-453) : `~/cms/v12/maj-cms-v12.sh` sur server-pro ; binaire + manifest + 3 schémas, sauvegarde `/root/maj-cms-v12-<date>` avec accounts.db, retour arrière auto ; site non redéployé (inchangé)
 
 ## Décisions
 - Historique : voir `docs/DECISIONS.md`.
@@ -39,6 +42,7 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - 2026-12-20 · Panneau réchauffé : `--plan` #F0F2EA, œillets jaune très pâle `--oeillet` #FBF3D5 (AA vérifié) · demandé par Maël (Paul, MAEL-452)
 
 ## À valider
+- 2026-12-27 · v1.5 : limites d'un compte créateur (2 sites, 25 Mo), mise en ligne réservée à l'administrateur, inscription ouverte par défaut, noms et liste des 16 blocs, 6 ambiances
 - 2026-12-21 · Noms des marqueurs v1.3 (`x-groupes`, `x-groupe`, `x-choix`, `readOnly`, `x-si` en `/chemin`) ; jaune du détail sur l'œillet `#D99410` (2,3:1 au lieu de 1,6:1) ; nom du client masqué sous 1280 px comme la maquette (Paul, MAEL-455)
 
 - 2026-12-21 · v1.4 : 7 catégories (Boissons, Alcools, Glaces et café pour garder les 3 colonnes), « Prix écrit autrement » pour « 1 € / 1,70 € », étiquette du haut de page = nom de la fiche (« Caliente »), pré-rendu par Node lancé par le panel (Paul, MAEL-456)
@@ -46,4 +50,4 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - 2026-12-22 · En-tête v1.4.1 : « Menu » en icône seule sous 1600 px, libellé « Page » masqué sous 1280 px, Ordinateur/Mobile en icônes de 900 à 1023 px (écarts à design/v1.2 pour tenir sans chevauchement) (Paul, MAEL-461)
 
 ## Prochaine étape
-Relecture de MAEL-456 par Maël, commit (Basile) des deux dépôts, puis mise en ligne v1.4 (Hector).
+Maël teste la v1.5 en local (`make local`), puis fusion de `v1.5` dans `main`, push, et `maj-cms-v15.sh` sur server-pro. Ensuite, au choix : créer l'application OAuth GitHub (`CMS_GITHUB_CLIENT_ID`), sauvegarder `coffre.key`, `sites/` et `versions/`, choisir une licence avant de rendre le dépôt public.

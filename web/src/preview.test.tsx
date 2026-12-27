@@ -29,11 +29,14 @@ afterEach(() => vi.unstubAllGlobals())
 async function ouvrir() {
   render(<Editor csrf="tok" />)
   const frame = (await screen.findByTitle('Aperçu : Accueil')) as HTMLIFrameElement
+  // jsdom remplace la fenêtre du cadre juste après l'avoir posé : attendre qu'elle ne change plus.
+  await waitFor(async () => { const w = frame.contentWindow; await new Promise((r) => setTimeout(r, 30)); expect(frame.contentWindow === w).toBe(true) })
   const site = frame.contentWindow!
   const post = vi.spyOn(site, 'postMessage').mockImplementation(() => undefined)
   const fromSite = (data: unknown, origin = SITE, source: Window | null = site) =>
     act(() => { window.dispatchEvent(new MessageEvent('message', { data, origin, source })) })
   fromSite({ type: 'cms:pret' })
+  await waitFor(() => expect(post).toHaveBeenCalled())
   return { post, fromSite }
 }
 

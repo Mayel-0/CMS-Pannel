@@ -52,6 +52,14 @@ sudo systemctl start panel
 ```
 Les sessions sont dans la base : celles de la sauvegarde encore valides (moins de 8 h, compte non réémis) restent ouvertes, les autres doivent se reconnecter. Supprimer ensuite la copie en clair sur le Mac. Essai réalisé : sauvegarde d'une base de test via `PANEL_SSH="sh -c"`, restauration (2 comptes retrouvés), mauvaise passphrase refusée sans fichier laissé, passphrase en `644` refusée.
 
+## Studio et inscription (v1.5)
+- **Accès** : une seule règle, `studio.Acces`, testée dans `cmd/panel/studio_test.go` (créateur contre créateur, contre vrai client, contre administrateur ; client contre tous).
+- **Inscription** : sous `/api/enrol/`, donc limitée par Nginx comme la connexion. Une adresse = un email par 10 min, 40 par jour pour tout le panel. Réponse identique que l'adresse existe ou non. Fermer : `CMS_SIGNUP=0`, puis redémarrer.
+- **Jetons GitHub** : chiffrés avec `coffre.key` (600, propriétaire `cms`), clé à sauvegarder **à part** de `accounts.db`. Clé perdue : les jetons sont illisibles, il suffit de les recoller.
+- **Contenu venu d'ailleurs** (.zip, dépôt) : seulement `content/**.json` et photos JPEG/PNG, tailles bornées après décompression, schémas sans référence extérieure (ni fichier du serveur, ni réseau).
+- **HTML des sites créés** : tout est échappé, liens limités à http(s), email et téléphone, aucun script. L'aperçu est un cadre sans script ; les pages publiques (`/s/…`) ont leur propre politique (`default-src 'none'`, `sandbox`).
+- **Effacement** : un créateur peut supprimer son compte et ses sites. L'administrateur voit les sites des créateurs, et l'écran d'inscription le dit.
+
 ## Serveur
 Voir `docs/nginx-panel.conf.example` (domaine `edit.mael-llado.com`) :
 - HTTPS uniquement (80 → 301), TLS 1.2/1.3, HSTS, `nosniff`, `X-Frame-Options: DENY`, CSP, `Referrer-Policy`, pas de version Nginx.
