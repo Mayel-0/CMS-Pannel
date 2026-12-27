@@ -25,6 +25,9 @@ const (
 	maxAttempts = 3
 	lockout     = 15 * time.Minute
 	sessionTTL  = 8 * time.Hour
+	// confirmTTL : après un code, les actions sensibles (comptes, clés) restent permises ce temps-là.
+	confirmTTL = 15 * time.Minute
+	confirmGap = 20 * time.Second // entre deux codes de confirmation demandés depuis une session
 )
 
 // ErrBadCode : code faux, expiré ou inconnu (message unique, rien n'est révélé).
@@ -32,6 +35,9 @@ var ErrBadCode = errors.New("code invalide")
 
 // ErrLocked : trop d'essais ratés, le compte est bloqué quelques minutes.
 var ErrLocked = errors.New("compte temporairement bloqué")
+
+// ErrTooSoon : un code vient déjà d'être envoyé.
+var ErrTooSoon = errors.New("code déjà envoyé")
 
 // Mailer envoie un email texte.
 type Mailer interface {
@@ -67,7 +73,14 @@ type SessionStore interface {
 	ActiveSessions(now time.Time) (map[string]StoredSession, error)
 }
 
+// Usages d'un code : celui d'une connexion ne confirme pas une action, et inversement.
+const (
+	usageLogin   = "connexion"
+	usageConfirm = "confirmation"
+)
+
 type pendingCode struct {
+	usage    string
 	identity Identity
 	hash     []byte
 	expires  time.Time
@@ -87,6 +100,8 @@ type Service struct {
 	pending  map[string]*pendingCode
 	lockedTo map[string]time.Time     // email -> fin du blocage
 	sessions map[string]StoredSession // empreinte du jeton (sessionKey) -> session
+	confirms map[string]time.Time     // empreinte du jeton -> dernier code saisi (mémoire seulement)
+	asked    map[string]time.Time     // email -> dernière demande de confirmation
 }
 
 // NewService crée un service. now sert aux tests ; nil = horloge réelle.
@@ -103,6 +118,8 @@ func NewService(m Mailer, now func() time.Time) (*Service, error) {
 		pending:  map[string]*pendingCode{},
 		lockedTo: map[string]time.Time{},
 		sessions: map[string]StoredSession{},
+		confirms: map[string]time.Time{},
+		asked:    map[string]time.Time{},
 	}, nil
 }
 
@@ -154,6 +171,7 @@ func (s *Service) SetStore(st SessionStore) error {
 // forget retire une session de la mémoire et du stockage. Le verrou doit être pris.
 func (s *Service) forget(key string) {
 	delete(s.sessions, key)
+	delete(s.confirms, key)
 	if s.store == nil {
 		return
 	}
@@ -170,7 +188,9 @@ func (s *Service) stillValid(id Identity) bool { return s.valid == nil || s.vali
 
 // StartCode envoie un code à 6 chiffres et renvoie l'identifiant de l'attente.
 // À appeler seulement après la vérification de la clé.
-func (s *Service) StartCode(id Identity) (string, error) {
+func (s *Service) StartCode(id Identity) (string, error) { return s.startCode(id, usageLogin) }
+
+func (s *Service) startCode(id Identity, usage string) (string, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
 		return "", err
@@ -193,18 +213,26 @@ func (s *Service) StartCode(id Identity) (string, error) {
 			delete(s.pending, k)
 		}
 	}
-	s.pending[pendingID] = &pendingCode{identity: id, hash: s.mac(code), expires: now.Add(codeTTL)}
+	s.pending[pendingID] = &pendingCode{usage: usage, identity: id, hash: s.mac(code), expires: now.Add(codeTTL)}
 	s.mu.Unlock()
 
+	if usage == usageConfirm {
+		return pendingID, s.sendCode(id.Email, pendingID, "Votre code de confirmation", fmt.Sprintf("Votre code de confirmation : %s\n\nIl autorise les actions sensibles (comptes, clés) pendant 15 minutes. "+
+			"Si vous n'avez rien demandé, quelqu'un utilise votre session : changez votre clé.\n", code))
+	}
 	body := fmt.Sprintf("Votre code de connexion : %s\n\nIl est valable 10 minutes. "+
 		"Si vous n'êtes pas à l'origine de cette connexion, ignorez ce message.\n", code)
-	if err := s.mailer.Send(id.Email, "Votre code de connexion", body); err != nil {
+	return pendingID, s.sendCode(id.Email, pendingID, "Votre code de connexion", body)
+}
+
+func (s *Service) sendCode(to, pendingID, subject, body string) error {
+	if err := s.mailer.Send(to, subject, body); err != nil {
 		s.mu.Lock()
 		delete(s.pending, pendingID)
 		s.mu.Unlock()
-		return "", fmt.Errorf("envoi du code : %w", err)
+		return fmt.Errorf("envoi du code : %w", err)
 	}
-	return pendingID, nil
+	return nil
 }
 
 // VerifyCode contrôle le code et ouvre la session. Le 3e échec bloque le compte 15 min.
@@ -212,25 +240,75 @@ func (s *Service) VerifyCode(pendingID, code string) (Session, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
+	id, err := s.consume(pendingID, code, usageLogin, now)
+	if err != nil {
+		return Session{}, err
+	}
+	return s.openSession(id, now)
+}
+
+// StartConfirm envoie un code de confirmation à la personne connectée.
+func (s *Service) StartConfirm(id Identity) (string, error) {
+	s.mu.Lock()
+	now := s.now()
+	if now.Before(s.asked[id.Email].Add(confirmGap)) {
+		s.mu.Unlock()
+		return "", ErrTooSoon
+	}
+	s.asked[id.Email] = now
+	s.mu.Unlock()
+	return s.startCode(id, usageConfirm)
+}
+
+// Confirm vérifie le code et note la confirmation sur CETTE session seulement.
+func (s *Service) Confirm(token, pendingID, code string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	key := sessionKey(token)
+	sess, ok := s.sessions[key]
+	if p := s.pending[pendingID]; !ok || p == nil || p.identity.Email != sess.Identity.Email {
+		return ErrBadCode
+	}
+	if _, err := s.consume(pendingID, code, usageConfirm, now); err != nil {
+		return err
+	}
+	s.confirms[key] = now
+	return nil
+}
+
+// Confirmed dit si un code a été saisi récemment dans cette session (connexion comprise).
+func (s *Service) Confirmed(token string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at, ok := s.confirms[sessionKey(token)]
+	return ok && s.now().Before(at.Add(confirmTTL))
+}
+
+// consume contrôle un code à usage unique. Le verrou doit être pris.
+func (s *Service) consume(pendingID, code, usage string, now time.Time) (Identity, error) {
 	p, ok := s.pending[pendingID]
+	if ok && p.usage != usage {
+		return Identity{}, ErrBadCode
+	}
 	if !ok || now.After(p.expires) || !s.stillValid(p.identity) {
 		delete(s.pending, pendingID)
-		return Session{}, ErrBadCode
+		return Identity{}, ErrBadCode
 	}
 	if now.Before(s.lockedTo[p.identity.Email]) {
-		return Session{}, ErrLocked
+		return Identity{}, ErrLocked
 	}
 	if !hmac.Equal(p.hash, s.mac(code)) {
 		p.attempts++
 		if p.attempts >= maxAttempts {
 			delete(s.pending, pendingID)
 			s.lockedTo[p.identity.Email] = now.Add(lockout)
-			return Session{}, ErrLocked
+			return Identity{}, ErrLocked
 		}
-		return Session{}, ErrBadCode
+		return Identity{}, ErrBadCode
 	}
 	delete(s.pending, pendingID) // usage unique
-	return s.openSession(p.identity, now)
+	return p.identity, nil
 }
 
 func (s *Service) openSession(id Identity, now time.Time) (Session, error) {
@@ -246,6 +324,7 @@ func (s *Service) openSession(id Identity, now time.Time) (Session, error) {
 		}
 	}
 	s.sessions[key] = stored
+	s.confirms[key] = now
 	return Session{Identity: id, Token: token, CSRF: csrfOf(token), expires: stored.Expires}, nil
 }
 
@@ -282,6 +361,11 @@ func (s *Service) purge(now time.Time) {
 	for k, t := range s.lockedTo {
 		if now.After(t) {
 			delete(s.lockedTo, k)
+		}
+	}
+	for k, t := range s.asked {
+		if now.After(t.Add(confirmGap)) {
+			delete(s.asked, k)
 		}
 	}
 	for k, sess := range s.sessions {

@@ -2,6 +2,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly besoin?: string, // « confirmation » : un code récent est exigé
   ) {
     super(message)
   }
@@ -29,7 +30,7 @@ async function post<T>(path: string, body: unknown, csrf?: string): Promise<T> {
     throw new ApiError('Connexion impossible. Vérifiez votre accès internet.', 0)
   }
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(data.message ?? GENERIC, res.status)
+  if (!res.ok) throw new ApiError(data.message ?? GENERIC, res.status, data.besoin)
   return data as T
 }
 
@@ -66,7 +67,7 @@ async function get<T>(path: string): Promise<T> {
     throw new ApiError('Connexion impossible. Vérifiez votre accès internet.', 0)
   }
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(data.message ?? GENERIC, res.status)
+  if (!res.ok) throw new ApiError(data.message ?? GENERIC, res.status, data.besoin)
   return data as T
 }
 
@@ -97,7 +98,7 @@ async function send<T>(method: string, path: string, body: BodyInit, csrf: strin
     throw new ApiError('Connexion impossible. Vérifiez votre accès internet.', 0)
   }
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(data.message ?? GENERIC, res.status)
+  if (!res.ok) throw new ApiError(data.message ?? GENERIC, res.status, data.besoin)
   return data as T
 }
 
@@ -170,8 +171,17 @@ export const getDepots = () => get<{ depots: { nom: string; prive: boolean }[] }
 export const demarrerAppareil = (csrf: string) => json<{ code: string; adresse: string; pause: number }>('POST', '/api/github/appareil', csrf)
 export const etatAppareil = (csrf: string) => json<{ etat: 'attente' | 'ok'; login?: string }>('POST', '/api/github/appareil/etat', csrf)
 
-export type CompteVu = { email: string; role: Role; site?: string; actif: boolean; revoque: boolean; cree: string }
-export const getComptes = () => get<{ comptes: CompteVu[] }>('/api/comptes')
-export const creerCompte = (email: string, idSite: string, csrf: string) => json<{ code: string }>('POST', '/api/comptes', csrf, { email, site: idSite })
-export const nouveauCode = (email: string, csrf: string) => json<{ code: string }>('POST', '/api/comptes/code', csrf, { email })
-export const couperCompte = (email: string, csrf: string) => json<Message>('POST', '/api/comptes/couper', csrf, { email })
+export type CompteVu = { email: string; role: Role; site?: string; actif: boolean; revoque: boolean; cree: string; connexion?: string }
+export type Trace = { date: string; par: string; action: string; cible: string }
+export const getComptes = () => get<{ comptes: CompteVu[]; journal: Trace[]; inscription: boolean }>('/api/comptes')
+export type CodeRemis = { code: string; envoye: boolean }
+export type RoleGerable = 'client' | 'createur'
+export const creerCompte = (c: { email: string; role: RoleGerable; site?: string; envoyer: boolean }, csrf: string) => json<CodeRemis>('POST', '/api/comptes', csrf, c)
+export const nouveauCode = (email: string, envoyer: boolean, csrf: string) => json<CodeRemis>('POST', '/api/comptes/code', csrf, { email, envoyer })
+export const reglerCompte = (c: { email: string; role: RoleGerable; site?: string }, csrf: string) => json<Message>('POST', '/api/comptes/regler', csrf, c)
+export const agirSurCompte = (action: 'couper' | 'deconnecter' | 'supprimer', email: string, csrf: string) => json<Message>('POST', `/api/comptes/${action}`, csrf, { email })
+export const reglerInscription = (inscription: boolean, csrf: string) => json<Message>('PATCH', '/api/reglages', csrf, { inscription })
+
+export const demanderConfirmation = (csrf: string) => json<{ pending: string }>('POST', '/api/login/confirmer', csrf)
+export const confirmer = (pending: string, code: string, csrf: string) => json<Message>('POST', '/api/login/confirmer/code', csrf, { pending, code })
+export const changerMaCle = (c: { nonce: string; signature: string; publicKey: string }, csrf: string) => json<Message>('POST', '/api/moi/cle', csrf, c)

@@ -110,6 +110,7 @@ type client struct {
 	b            *banc
 	email        string
 	cookie, csrf string
+	cle          ed25519.PrivateKey
 }
 
 func (c *client) brut(method, path, ctype string, body io.Reader) *httptest.ResponseRecorder {
@@ -154,12 +155,21 @@ func (b *banc) activer(email, code string) *client {
 	b.t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	der, _ := x509.MarshalPKIXPublicKey(pub)
-	c := &client{b: b, email: email}
+	c := &client{b: b, email: email, cle: priv}
 	c.ok("POST", "/api/enrol", map[string]string{"email": email, "token": code, "publicKey": string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))})
+	c.connecter()
+	return c
+}
+
+// connecter passe les deux étapes de connexion et garde la session.
+func (c *client) connecter() {
+	b, email, priv := c.b, c.email, c.cle
+	b.t.Helper()
+	c.cookie = ""
 	nonce := c.ok("POST", "/api/login/challenge", map[string]string{"email": email})["nonce"].(string)
 	sig := ed25519.Sign(priv, accounts.SignedMessage(nonce))
 	pending := c.ok("POST", "/api/login", map[string]string{"email": email, "nonce": nonce, "signature": base64.StdEncoding.EncodeToString(sig)})["pending"]
-	six := regexp.MustCompile(`: (\d{6})`).FindStringSubmatch(b.boite.dernier(email))[1]
+	six := b.six(email)
 	rec := c.appel("POST", "/api/login/verify", map[string]any{"pending": pending, "code": six})
 	if rec.Code != 200 {
 		b.t.Fatalf("code refusé : %s", rec.Body)
@@ -167,7 +177,15 @@ func (b *banc) activer(email, code string) *client {
 	var s map[string]string
 	_ = json.Unmarshal(rec.Body.Bytes(), &s)
 	c.csrf, c.cookie = s["csrf"], strings.SplitN(rec.Header().Get("Set-Cookie"), ";", 2)[0]
-	return c
+}
+
+func (b *banc) six(email string) string {
+	b.t.Helper()
+	m := regexp.MustCompile(`: (\d{6})`).FindStringSubmatch(b.boite.dernier(email))
+	if m == nil {
+		b.t.Fatalf("pas de code pour %s", email)
+	}
+	return m[1]
 }
 
 var motifCode = regexp.MustCompile(`activation : (\S+)`)
@@ -209,7 +227,7 @@ func TestIsolationEntreComptes(t *testing.T) {
 	siteA := alice.site("Chez Alice")
 	siteM := admin.site("Démo de Maël")
 
-	code := admin.ok("POST", "/api/comptes", map[string]string{"email": "client@test.fr", "site": "vrai-client"})["code"].(string)
+	code := admin.ok("POST", "/api/comptes", map[string]string{"email": "client@test.fr", "role": "client", "site": "vrai-client"})["code"].(string)
 	cl := b.activer("client@test.fr", code)
 
 	// Aucun créateur n'atteint le site d'un autre, ni un vrai site client, par aucune route.
@@ -243,9 +261,13 @@ func TestIsolationEntreComptes(t *testing.T) {
 	// Seul l'administrateur gère les comptes.
 	for _, c := range []*client{bob, cl} {
 		c.refuse(404, "GET", "/api/comptes", nil)
-		c.refuse(404, "POST", "/api/comptes", map[string]string{"email": "z@test.fr", "site": siteA})
+		c.refuse(404, "POST", "/api/comptes", map[string]string{"email": "z@test.fr", "role": "client", "site": siteA})
 		c.refuse(404, "POST", "/api/comptes/code", map[string]string{"email": "mael@test.fr"})
 		c.refuse(404, "POST", "/api/comptes/couper", map[string]string{"email": "mael@test.fr"})
+		c.refuse(404, "POST", "/api/comptes/regler", map[string]string{"email": "bob@test.fr", "role": "admin"})
+		c.refuse(404, "POST", "/api/comptes/supprimer", map[string]string{"email": "alice@test.fr"})
+		c.refuse(404, "POST", "/api/comptes/deconnecter", map[string]string{"email": "alice@test.fr"})
+		c.refuse(404, "PATCH", "/api/reglages", map[string]bool{"inscription": false})
 	}
 	// L'administrateur voit tout ; Alice ne voit que le sien.
 	if n := len(admin.ok("GET", "/api/moi", nil)["sites"].([]any)); n != 3 {
@@ -298,7 +320,7 @@ func TestSiteSuiviGardeSaPublicationGit(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin := b.admin()
-	cl := b.activer("client@test.fr", admin.ok("POST", "/api/comptes", map[string]string{"email": "client@test.fr", "site": "vrai-client"})["code"].(string))
+	cl := b.activer("client@test.fr", admin.ok("POST", "/api/comptes", map[string]string{"email": "client@test.fr", "role": "client", "site": "vrai-client"})["code"].(string))
 	cl.ok("PUT", "/api/pages/accueil", map[string]string{"titre": "par le client"})
 	admin.ok("PUT", "/api/pages/accueil?site=vrai-client", map[string]string{"titre": "par Maël"})
 	if log := git("log", "--format=%s %b", "-3"); !strings.Contains(log, "Par: client@test.fr") || !strings.Contains(log, "Par: mael@test.fr") {
@@ -319,7 +341,7 @@ func TestClientSurUnSiteCreeDansLePanel(t *testing.T) {
 	b := nouveauBanc(t, false)
 	admin := b.admin()
 	id := admin.site("Boulangerie")
-	cl := b.activer("boulanger@test.fr", admin.ok("POST", "/api/comptes", map[string]string{"email": "boulanger@test.fr", "site": id})["code"].(string))
+	cl := b.activer("boulanger@test.fr", admin.ok("POST", "/api/comptes", map[string]string{"email": "boulanger@test.fr", "role": "client", "site": id})["code"].(string))
 	cl.ok("PUT", "/api/pages/accueil", contenu("Du pain"))
 	if got := cl.ok("GET", "/api/site", nil); got["gerer"] != nil {
 		t.Errorf("un client ne gère pas la structure : %v", got)
@@ -330,6 +352,136 @@ func TestClientSurUnSiteCreeDansLePanel(t *testing.T) {
 	}
 	cl.refuse(404, "POST", "/api/versions/x/restaurer?site="+id, nil)
 	admin.refuse(409, "DELETE", "/api/sites/"+id, nil) // un client l'utilise
+}
+
+// ——— Gestion des comptes depuis le panel ———
+
+func clePublique(t *testing.T) (string, ed25519.PrivateKey) {
+	t.Helper()
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	der, _ := x509.MarshalPKIXPublicKey(pub)
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), priv
+}
+
+func TestGererLesComptes(t *testing.T) {
+	b := nouveauBanc(t, false)
+	admin := b.admin()
+	un, deux := admin.site("Un"), admin.site("Deux")
+	email := map[string]any{"email": "client@test.fr"}
+	r := admin.ok("POST", "/api/comptes", map[string]any{"email": "client@test.fr", "role": "client", "site": un, "envoyer": true})
+	if r["envoye"] != true || !strings.Contains(b.boite.dernier("client@test.fr"), r["code"].(string)) {
+		t.Errorf("code non envoyé au client : %v", r)
+	}
+	cl := b.activer("client@test.fr", r["code"].(string))
+	site := func() any { return cl.ok("GET", "/api/site", nil)["id"] }
+	if site() != un {
+		t.Fatal("mauvais site")
+	}
+	// Autre site : effet immédiat, sans se reconnecter.
+	admin.ok("POST", "/api/comptes/regler", map[string]string{"email": "client@test.fr", "role": "client", "site": deux})
+	if site() != deux {
+		t.Error("le client doit être passé sur l'autre site")
+	}
+	admin.refuse(404, "POST", "/api/comptes/regler", map[string]string{"email": "client@test.fr", "role": "client", "site": "inconnu"})
+	// Déconnecté partout, la clé marche encore.
+	admin.ok("POST", "/api/comptes/deconnecter", email)
+	cl.refuse(401, "GET", "/api/site", nil)
+	cl.connecter()
+	// Clé réinitialisée : l'ancienne ne marche plus, le nouveau code en crée une autre.
+	code := admin.ok("POST", "/api/comptes/code", email)["code"].(string)
+	cl.refuse(401, "GET", "/api/site", nil)
+	cl = b.activer("client@test.fr", code)
+	// Accès coupé, puis rouvert par un code.
+	admin.ok("POST", "/api/comptes/couper", email)
+	cl.refuse(401, "GET", "/api/site", nil)
+	b.activer("client@test.fr", admin.ok("POST", "/api/comptes/code", email)["code"].(string))
+	// Créateur supprimé : son site quitte le panel mais reste à la corbeille.
+	alice := b.inscrire("alice@test.fr")
+	idA := alice.site("Alice")
+	admin.ok("POST", "/api/comptes/supprimer", map[string]string{"email": "alice@test.fr"})
+	alice.refuse(401, "GET", "/api/moi", nil)
+	if m, _ := filepath.Glob(filepath.Join(b.data, "corbeille", idA+"-*", "site", "content", "manifest.json")); len(m) != 1 {
+		t.Error("le site supprimé doit rester récupérable")
+	}
+	// Personne ne devient ni ne touche un administrateur depuis le panel.
+	for _, role := range []string{"admin", "", "ADMIN"} {
+		admin.refuse(400, "POST", "/api/comptes", map[string]string{"email": "x@test.fr", "role": role, "site": un})
+		admin.refuse(400, "POST", "/api/comptes/regler", map[string]string{"email": "client@test.fr", "role": role, "site": un})
+	}
+	for _, a := range []string{"code", "couper", "deconnecter", "supprimer", "regler"} {
+		admin.refuse(409, "POST", "/api/comptes/"+a, map[string]string{"email": "Mael@test.fr", "role": "createur"})
+		admin.refuse(404, "POST", "/api/comptes/"+a, map[string]string{"email": "personne@test.fr", "role": "createur"})
+	}
+	// Inscriptions fermées puis rouvertes depuis le panel.
+	anon := &client{b: b}
+	admin.ok("PATCH", "/api/reglages", map[string]bool{"inscription": false})
+	anon.refuse(403, "POST", "/api/enrol/demande", map[string]string{"email": "tard@test.fr"})
+	admin.ok("PATCH", "/api/reglages", map[string]bool{"inscription": true})
+	anon.ok("POST", "/api/enrol/demande", map[string]string{"email": "tard@test.fr"})
+	// Tout est au journal, sans aucun code.
+	raw := admin.appel("GET", "/api/comptes", nil).Body.String()
+	for _, a := range []string{"Compte créé", "Rôle ou site changé", "Déconnecté partout", "Clé réinitialisée", "Accès coupé", "Compte supprimé", "Inscriptions fermées"} {
+		if !strings.Contains(raw, a) {
+			t.Errorf("%q absent du journal", a)
+		}
+	}
+	if strings.Contains(raw, code) {
+		t.Error("un code d'activation apparaît dans le journal")
+	}
+}
+
+// Un poste laissé ouvert ne suffit pas pour toucher aux comptes : au-delà de 15 minutes, il faut un nouveau code.
+func TestConfirmationAvantActionSensible(t *testing.T) {
+	b := nouveauBanc(t, false)
+	admin := b.admin()
+	id := admin.site("Un")
+	b.app.close() // un redémarrage oublie les confirmations, pas les sessions
+	var err error
+	if b.app, err = newApp(appConfig{reg: config.Empty(), db: filepath.Join(b.data, "accounts.db"), data: b.data, mailer: b.boite, signup: true}); err != nil {
+		t.Fatal(err)
+	}
+	nouveau := map[string]string{"email": "x@test.fr", "role": "client", "site": id}
+	if body := admin.refuse(403, "POST", "/api/comptes", nouveau); !strings.Contains(body, `"besoin":"confirmation"`) {
+		t.Errorf("réponse : %s", body)
+	}
+	admin.ok("GET", "/api/comptes", nil) // lire reste possible
+	bob := b.inscrire("bob@test.fr")
+	pending := admin.ok("POST", "/api/login/confirmer", nil)["pending"]
+	admin.refuse(429, "POST", "/api/login/confirmer", nil)
+	six := b.six("mael@test.fr")
+	bob.refuse(401, "POST", "/api/login/confirmer/code", map[string]any{"pending": pending, "code": six})
+	(&client{b: b}).refuse(401, "POST", "/api/login/verify", map[string]any{"pending": pending, "code": six}) // ne sert pas à se connecter
+	admin.refuse(401, "POST", "/api/login/confirmer/code", map[string]any{"pending": pending, "code": "000000x"})
+	admin.ok("POST", "/api/login/confirmer/code", map[string]any{"pending": pending, "code": six})
+	admin.refuse(401, "POST", "/api/login/confirmer/code", map[string]any{"pending": pending, "code": six}) // usage unique
+	admin.ok("POST", "/api/comptes", nouveau)
+}
+
+func TestChangerSaCle(t *testing.T) {
+	b := nouveauBanc(t, false)
+	admin, bob := b.admin(), b.inscrire("bob@test.fr")
+	pubNeuve, privNeuve := clePublique(t)
+	demander := func(signe ed25519.PrivateKey) map[string]string {
+		nonce := admin.ok("POST", "/api/login/challenge", map[string]string{"email": admin.email})["nonce"].(string)
+		return map[string]string{"nonce": nonce, "publicKey": pubNeuve,
+			"signature": base64.StdEncoding.EncodeToString(ed25519.Sign(signe, accounts.SignedMessage(nonce)))}
+	}
+	admin.refuse(401, "POST", "/api/moi/cle", demander(bob.cle)) // sans l'ancienne clé, rien
+	bonne := demander(admin.cle)
+	bob.refuse(401, "POST", "/api/moi/cle", bonne)   // ni depuis un autre compte
+	admin.refuse(401, "POST", "/api/moi/cle", bonne) // défi déjà consommé
+	admin.ok("POST", "/api/moi/cle", demander(admin.cle))
+	admin.refuse(401, "GET", "/api/moi", nil) // toutes les sessions sont fermées
+	ancienne := *admin
+	ancienne.cookie = ""
+	nonce := ancienne.ok("POST", "/api/login/challenge", map[string]string{"email": admin.email})["nonce"].(string)
+	ancienne.refuse(401, "POST", "/api/login", map[string]string{"email": admin.email, "nonce": nonce,
+		"signature": base64.StdEncoding.EncodeToString(ed25519.Sign(admin.cle, accounts.SignedMessage(nonce)))})
+	admin.cle = privNeuve
+	admin.connecter()
+	if admin.ok("GET", "/api/moi", nil)["role"] != "admin" {
+		t.Error("le rôle doit survivre au changement de clé")
+	}
 }
 
 // ——— Inscription ———

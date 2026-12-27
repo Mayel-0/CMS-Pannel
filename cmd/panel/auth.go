@@ -26,6 +26,9 @@ type sessionStore struct{ *accounts.Store }
 
 func (s sessionStore) PutSession(key string, sess auth.StoredSession) error {
 	id := sess.Identity
+	if err := s.TouchLogin(context.Background(), id.Email); err != nil {
+		log.Printf("dernière connexion : %v", err)
+	}
 	return s.Store.PutSession(context.Background(), key,
 		accounts.Session{Email: id.Email, SiteID: id.SiteID, Generation: id.Generation, Expires: sess.Expires})
 }

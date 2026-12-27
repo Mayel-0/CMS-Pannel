@@ -18,7 +18,7 @@ import { messageOf, usePage, type Load, type SaveState } from './usePage'
 import { Catalogue } from './Catalogue'
 import { isCatalogue } from './produits'
 
-type Props = { csrf: string; email?: string; onLogout?: () => void; modeles?: Modele[]; onSites?: () => void }
+type Props = { csrf: string; email?: string; onLogout?: () => void; modeles?: Modele[]; onSites?: () => void; onCle?: () => void }
 type View = 'edit' | 'history'
 type Pane = 'modifier' | 'apercu'
 
@@ -75,7 +75,7 @@ function useLastSaves(save: SaveState, current: string | null) {
   return current ? last[current] : undefined
 }
 
-export function Editor({ csrf, email = '', onLogout = () => undefined, modeles = [], onSites }: Props) {
+export function Editor({ csrf, email = '', onLogout = () => undefined, modeles = [], onSites, onCle }: Props) {
   const [site, setSite] = useState<Load<Site>>({ state: 'loading' })
   const [current, setCurrent] = useState<string | null>(null)
   const [view, setView] = useState<View>('edit')
@@ -161,7 +161,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined, modeles =
         <EditorHeader
           pages={pages} current={view === 'edit' ? current : null} email={email} changes={changes} save={save} lastSave={lastSave}
           siteName={site.data.name}
-          prive={prive} onSites={onSites} onPages={gerePages ? () => guard(() => { discard(); setGererPages(true) }) : undefined}
+          prive={prive} onSites={onSites} onCle={onCle} onPages={gerePages ? () => guard(() => { discard(); setGererPages(true) }) : undefined}
           canEdit={editing} narrow={narrow} siteUrl={home} {...history}
           onPage={openPage} onSave={() => void submit()} onCancel={() => guard(discard)}
           onHistory={() => guard(() => setView('history'))} onLogout={onLogout}

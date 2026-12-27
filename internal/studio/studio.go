@@ -48,7 +48,9 @@ type Config struct {
 	// Inscription ouvre la création de comptes « createur ».
 	Inscription bool
 	// Local : copie lancée sur un PC. Le premier inscrit en est le propriétaire.
-	Local     bool
+	Local bool
+	// Confirme dit si la personne a saisi un code il y a peu (auth.Handler.Confirmed). nil = jamais.
+	Confirme  func(r *http.Request) bool
 	GitHubAPI string         // vide = GitHub
 	Appareil  *github.Device // nil = pas de bouton « Se connecter avec GitHub »
 }
@@ -239,10 +241,25 @@ func (s *Service) Routes(mux *http.ServeMux, protect func(http.Handler) http.Han
 	priv("POST /api/github/appareil", createur(s.demarrerAppareil))
 	priv("POST /api/github/appareil/etat", createur(s.etatAppareil))
 
+	// sensible : en plus du rôle, un code saisi il y a moins de 15 minutes dans cette session.
+	sensible := func(f func(http.ResponseWriter, *http.Request, accounts.Account)) func(http.ResponseWriter, *http.Request, accounts.Account) {
+		return func(w http.ResponseWriter, r *http.Request, acc accounts.Account) {
+			if s.Confirme == nil || !s.Confirme(r) {
+				repondre(w, http.StatusForbidden, map[string]string{"message": "Confirmez que c'est bien vous.", "besoin": "confirmation"})
+				return
+			}
+			f(w, r, acc)
+		}
+	}
+	priv("POST /api/moi/cle", compte(sensible(s.changerMaCle)))
 	priv("GET /api/comptes", admin(s.comptes))
-	priv("POST /api/comptes", admin(s.creerCompte))
-	priv("POST /api/comptes/code", admin(s.nouveauCode))
-	priv("POST /api/comptes/couper", admin(s.couperCompte))
+	priv("POST /api/comptes", admin(sensible(s.creerCompte)))
+	priv("POST /api/comptes/code", admin(sensible(s.nouveauCode)))
+	priv("POST /api/comptes/couper", admin(sensible(s.couperCompte)))
+	priv("POST /api/comptes/deconnecter", admin(sensible(s.deconnecterCompte)))
+	priv("POST /api/comptes/regler", admin(sensible(s.reglerCompte)))
+	priv("POST /api/comptes/supprimer", admin(sensible(s.supprimerUnCompte)))
+	priv("PATCH /api/reglages", admin(sensible(s.reglages)))
 }
 
 // ——— Réponses ———

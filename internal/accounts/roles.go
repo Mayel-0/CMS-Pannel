@@ -39,6 +39,8 @@ type Info struct {
 	Active  bool      `json:"actif"`   // a importé sa clé
 	Revoked bool      `json:"revoque"` // accès coupé
 	Created time.Time `json:"cree"`
+	// LastLogin : dernière connexion réussie (nulle si jamais, ou avant la v1.6).
+	LastLogin time.Time `json:"connexion,omitzero"`
 }
 
 // Get renvoie un compte non révoqué, tel qu'il est maintenant dans la base.
@@ -56,7 +58,7 @@ func (s *Store) Get(ctx context.Context, email string) (Account, error) {
 // List renvoie tous les comptes, les plus récents d'abord.
 func (s *Store) List(ctx context.Context) ([]Info, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT email, role, site_id, public_key IS NOT NULL, revoked_at IS NOT NULL, created_at FROM accounts ORDER BY id DESC`)
+		`SELECT email, role, site_id, public_key IS NOT NULL, revoked_at IS NOT NULL, created_at, COALESCE(last_login, '') FROM accounts ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -64,11 +66,12 @@ func (s *Store) List(ctx context.Context) ([]Info, error) {
 	out := []Info{}
 	for rows.Next() {
 		var i Info
-		var created string
-		if err := rows.Scan(&i.Email, &i.Role, &i.SiteID, &i.Active, &i.Revoked, &created); err != nil {
+		var created, login string
+		if err := rows.Scan(&i.Email, &i.Role, &i.SiteID, &i.Active, &i.Revoked, &created, &login); err != nil {
 			return nil, err
 		}
 		i.Created, _ = time.Parse(time.RFC3339, created)
+		i.LastLogin, _ = time.Parse(time.RFC3339, login)
 		out = append(out, i)
 	}
 	return out, rows.Err()

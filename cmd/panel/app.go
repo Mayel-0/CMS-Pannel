@@ -82,7 +82,7 @@ func assemble(c appConfig, accts *accounts.Store) (*app, error) {
 		login.AllowLocalHTTP()
 	}
 	conf := studio.Config{Comptes: accts, Registre: c.reg, Dossier: c.data, Coffre: coffreOuvert, Mailer: c.mailer,
-		URL: c.url, Inscription: c.signup, Local: c.local, GitHubAPI: c.githubAPI}
+		URL: c.url, Confirme: login.Confirmed, Inscription: c.signup, Local: c.local, GitHubAPI: c.githubAPI}
 	if c.githubID != "" {
 		conf.Appareil = &github.Device{ClientID: c.githubID}
 	}

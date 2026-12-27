@@ -45,11 +45,51 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/login/challenge", h.challenge)
 	mux.HandleFunc("POST /api/login", h.login)
 	mux.HandleFunc("POST /api/login/verify", h.verify)
+	mux.Handle("POST /api/login/confirmer", h.Protect(http.HandlerFunc(h.askConfirm)))
+	mux.Handle("POST /api/login/confirmer/code", h.Protect(http.HandlerFunc(h.confirm)))
 	mux.Handle("POST /api/logout", h.Protect(http.HandlerFunc(h.logout)))
 	mux.Handle("GET /api/session", h.Protect(http.HandlerFunc(h.session)))
 }
 
 type ctxKey struct{}
+
+// Confirmed dit si la personne a saisi un code il y a peu, dans cette session. Exigé avant de toucher aux comptes et aux clés :
+// un poste laissé ouvert ou un cookie volé ne suffit pas.
+func (h *Handler) Confirmed(r *http.Request) bool {
+	sess, ok := SessionFrom(r)
+	return ok && h.svc.Confirmed(sess.Token)
+}
+
+func (h *Handler) askConfirm(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFrom(r)
+	pending, err := h.svc.StartConfirm(sess.Identity)
+	switch {
+	case errors.Is(err, ErrLocked):
+		reply(w, http.StatusTooManyRequests, lockedMessage)
+	case errors.Is(err, ErrTooSoon):
+		reply(w, http.StatusTooManyRequests, "Un code vient de partir. Attendez quelques secondes avant d'en demander un autre.")
+	case err != nil:
+		fail(w, "envoi du code de confirmation", err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]string{"pending": pending})
+	}
+}
+
+func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Pending, Code string }
+	if !decode(w, r, &in) {
+		return
+	}
+	sess, _ := SessionFrom(r)
+	switch err := h.svc.Confirm(sess.Token, in.Pending, in.Code); {
+	case errors.Is(err, ErrLocked):
+		reply(w, http.StatusTooManyRequests, lockedMessage)
+	case err != nil:
+		reply(w, http.StatusUnauthorized, "Code incorrect ou expiré.")
+	default:
+		writeJSON(w, http.StatusOK, map[string]string{"message": "C'est confirmé."})
+	}
+}
 
 // SessionFrom renvoie la session posée par Protect (le site du compte vient d'ici).
 func SessionFrom(r *http.Request) (Session, bool) {

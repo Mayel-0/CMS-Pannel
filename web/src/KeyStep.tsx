@@ -3,7 +3,7 @@ import { ApiError, requestChallenge, sendSignature } from './api'
 import { importPrivateKey, KeyError, signChallenge } from './crypto'
 import { Icone } from './icones'
 
-function readText(file: File): Promise<string> {
+export function readText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))

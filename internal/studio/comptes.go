@@ -17,8 +17,23 @@ import (
 )
 
 // options : ce que l'écran de connexion doit savoir. Rien sur les comptes.
-func (s *Service) options(w http.ResponseWriter, _ *http.Request) {
-	repondre(w, http.StatusOK, map[string]any{"inscription": s.Inscription, "local": s.Local})
+func (s *Service) options(w http.ResponseWriter, r *http.Request) {
+	repondre(w, http.StatusOK, map[string]any{"inscription": s.inscriptionOuverte(r.Context()), "local": s.Local})
+}
+
+const reglageInscription = "inscription"
+
+// inscriptionOuverte : le choix fait dans le panel, sinon celui du serveur (CMS_SIGNUP). En cas de doute, fermé.
+func (s *Service) inscriptionOuverte(ctx context.Context) bool {
+	v, ok, err := s.Comptes.Setting(ctx, reglageInscription)
+	if err != nil {
+		log.Printf("studio : réglage des inscriptions : %v", err)
+		return false
+	}
+	if ok {
+		return v == "1"
+	}
+	return s.Inscription
 }
 
 const msgInscription = "Si cette adresse peut être inscrite, un code d'activation vient d'y être envoyé."
@@ -29,7 +44,7 @@ func (s *Service) inscription(w http.ResponseWriter, r *http.Request) {
 	if !lire(w, r, &in) {
 		return
 	}
-	if !s.Inscription {
+	if !s.inscriptionOuverte(r.Context()) {
 		erreur(w, http.StatusForbidden, "Les inscriptions sont fermées.")
 		return
 	}
@@ -45,6 +60,10 @@ func (s *Service) inscription(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	code, ok, err := s.Comptes.Signup(r.Context(), addr.Address, role)
+	if errors.Is(err, accounts.ErrBadEmail) {
+		erreur(w, http.StatusBadRequest, "Cette adresse email n'est pas valable.")
+		return
+	}
 	if errors.Is(err, accounts.ErrSignupLimit) {
 		erreur(w, http.StatusTooManyRequests, "Beaucoup d'inscriptions aujourd'hui : réessayez demain.")
 		return
@@ -160,90 +179,4 @@ func (s *Service) sitesDe(ctx context.Context, acc accounts.Account) ([]siteVu, 
 		out = append(out, v)
 	}
 	return out, nil
-}
-
-// ——— Comptes (administrateur) ———
-
-func (s *Service) comptes(w http.ResponseWriter, r *http.Request, _ accounts.Account) {
-	list, err := s.Comptes.List(r.Context())
-	if err != nil {
-		echec(w, "liste des comptes", err)
-		return
-	}
-	repondre(w, http.StatusOK, map[string]any{"comptes": list})
-}
-
-// creerCompte crée un compte CLIENT relié à un site. Un compte administrateur ne se crée qu'en ligne de commande.
-func (s *Service) creerCompte(w http.ResponseWriter, r *http.Request, admin accounts.Account) {
-	var in struct{ Email, Site string }
-	if !lire(w, r, &in) {
-		return
-	}
-	if _, ok := s.cible(r.Context(), admin, in.Site); !ok {
-		introuvable(w)
-		return
-	}
-	if _, err := mail.ParseAddress(strings.TrimSpace(in.Email)); err != nil {
-		erreur(w, http.StatusBadRequest, "Cette adresse email n'est pas valable.")
-		return
-	}
-	code, err := s.Comptes.CreateAccount(r.Context(), in.Email, in.Site)
-	if errors.Is(err, accounts.ErrAccountExists) {
-		erreur(w, http.StatusConflict, "Un compte existe déjà avec cette adresse.")
-		return
-	}
-	if err != nil {
-		echec(w, "création de compte", err)
-		return
-	}
-	log.Printf("studio : compte client créé pour le site %s par %s", in.Site, admin.Email)
-	repondre(w, http.StatusCreated, map[string]string{"code": code})
-}
-
-func (s *Service) autreCompte(w http.ResponseWriter, r *http.Request, admin accounts.Account) (string, bool) {
-	var in struct{ Email string }
-	if !lire(w, r, &in) {
-		return "", false
-	}
-	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if email == admin.Email {
-		erreur(w, http.StatusConflict, "C'est votre propre compte : passez par la ligne de commande.")
-		return "", false
-	}
-	return email, true
-}
-
-// nouveauCode : clé perdue. L'ancienne clé et les sessions sont coupées, un code est affiché une fois.
-func (s *Service) nouveauCode(w http.ResponseWriter, r *http.Request, admin accounts.Account) {
-	email, ok := s.autreCompte(w, r, admin)
-	if !ok {
-		return
-	}
-	code, err := s.Comptes.Reissue(r.Context(), email)
-	if errors.Is(err, accounts.ErrNotFound) {
-		erreur(w, http.StatusNotFound, "Ce compte n'existe pas.")
-		return
-	}
-	if err != nil {
-		echec(w, "nouveau code", err)
-		return
-	}
-	log.Printf("studio : nouveau code d'activation pour un compte, par %s", admin.Email)
-	repondre(w, http.StatusOK, map[string]string{"code": code})
-}
-
-func (s *Service) couperCompte(w http.ResponseWriter, r *http.Request, admin accounts.Account) {
-	email, ok := s.autreCompte(w, r, admin)
-	if !ok {
-		return
-	}
-	if err := s.Comptes.Revoke(r.Context(), email); errors.Is(err, accounts.ErrNotFound) {
-		erreur(w, http.StatusNotFound, "Ce compte n'existe pas, ou son accès est déjà coupé.")
-		return
-	} else if err != nil {
-		echec(w, "coupure de compte", err)
-		return
-	}
-	log.Printf("studio : accès coupé pour un compte, par %s", admin.Email)
-	repondre(w, http.StatusOK, map[string]string{"message": "Accès coupé."})
 }

@@ -93,6 +93,7 @@ type Props = StateProps & HistoryProps & {
   onLogout: () => void
   siteUrl?: string
   onPages?: () => void // site en blocs, pour qui le gère
+  onCle?: () => void
   onSites?: () => void // comptes qui ont plusieurs sites
   children?: ReactNode // réglages d'aperçu, placés avant les actions
 }
@@ -137,7 +138,7 @@ export function EditorHeader(p: Props) {
           </>
         )}
         <Menu email={p.email} siteUrl={p.siteUrl} hasGlobal={hasGlobal} canCancel={canCancel}
-          onGlobal={() => p.onPage(GLOBAL_PAGE)} onHistory={p.onHistory} onLogout={p.onLogout} onCancel={p.onCancel} onSites={p.onSites} />
+          onGlobal={() => p.onPage(GLOBAL_PAGE)} onHistory={p.onHistory} onLogout={p.onLogout} onCancel={p.onCancel} onSites={p.onSites} onCle={p.onCle} />
       </div>
     </header>
   )
@@ -153,10 +154,11 @@ type MenuProps = {
   onLogout: () => void
   onCancel: () => void
   onSites?: () => void
+  onCle?: () => void
 }
 
 // Bouton de divulgation (pas de role="menu") : Échap ferme et rend le focus au bouton.
-function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLogout, onCancel, onSites }: MenuProps) {
+function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLogout, onCancel, onSites, onCle }: MenuProps) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -192,6 +194,7 @@ function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLog
         {siteUrl && <li><a href={siteUrl} target="_blank" rel="noreferrer"><Icone nom="dehors" />Voir le site en ligne<span className="sr-only"> (nouvel onglet)</span></a></li>}
         {canCancel && <li><button type="button" onClick={pick(onCancel)}><Icone nom="annuler" />Tout annuler depuis le dernier enregistrement</button></li>}
         <li className="menu__sep" aria-hidden="true" />
+        {onCle && <li><button type="button" onClick={pick(onCle)}><Icone nom="cle" />Changer ma clé</button></li>}
         <li><button type="button" onClick={pick(onLogout)}><Icone nom="sortir" />Se déconnecter</button></li>
       </ul>
     </div>

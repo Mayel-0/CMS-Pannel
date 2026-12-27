@@ -17,6 +17,8 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -29,6 +31,9 @@ var ErrInvalidCredentials = errors.New("identifiants invalides")
 
 // ErrAccountExists : un compte existe déjà pour cet email.
 var ErrAccountExists = errors.New("un compte existe déjà pour cet email")
+
+// ErrBadEmail : adresse refusée (forme invalide ou piégeuse).
+var ErrBadEmail = errors.New("email invalide")
 
 // ErrNotFound : aucun compte pour cet email (usage CLI, jamais exposé au client).
 var ErrNotFound = errors.New("compte introuvable")
@@ -92,6 +97,13 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	// Lisible par le panel seul : la base contient les adresses des comptes et les jetons GitHub (chiffrés).
+	if path != "" && !strings.HasPrefix(path, ":") {
+		if err := os.Chmod(path, 0o600); err != nil && !errors.Is(err, os.ErrNotExist) {
+			db.Close()
+			return nil, fmt.Errorf("droits de la base : %w", err)
+		}
+	}
 	now := func() time.Time { return time.Now().UTC() }
 	return &Store{db: db, now: now, challenges: newChallenges(func() time.Time { return now() })}, nil
 }
@@ -119,6 +131,7 @@ func addMissingColumns(db *sql.DB) error {
 		{"enrol_expires", "TEXT"},
 		{"generation", "INTEGER NOT NULL DEFAULT 0"},
 		{"role", "TEXT NOT NULL DEFAULT 'client'"}, // comptes d'avant la v1.5 : tous des clients
+		{"last_login", "TEXT"},
 	} {
 		var n int
 		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = ?`, c.name).Scan(&n); err != nil {
@@ -137,10 +150,17 @@ func addMissingColumns(db *sql.DB) error {
 // Close ferme la base.
 func (s *Store) Close() error { return s.db.Close() }
 
+// plainEmail refuse les formes légales mais piégeuses (« "a b"@x.fr », espaces, chevrons) : l'adresse finit dans
+// des emails, des messages de commit et des écrans.
+var plainEmail = regexp.MustCompile(`^[A-Za-z0-9.!#$%&'*+/=?^_{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,250}[A-Za-z0-9])?$`)
+
 func normalizeEmail(email string) (string, error) {
 	addr, err := mail.ParseAddress(strings.TrimSpace(email))
 	if err != nil {
-		return "", fmt.Errorf("email invalide : %w", err)
+		return "", fmt.Errorf("%w : %v", ErrBadEmail, err)
+	}
+	if !plainEmail.MatchString(addr.Address) {
+		return "", ErrBadEmail
 	}
 	return strings.ToLower(addr.Address), nil
 }

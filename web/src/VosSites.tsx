@@ -6,6 +6,7 @@ import { CreerSite } from './CreerSite'
 import { Confirmer } from './Dialogue'
 import { messageOf } from './usePage'
 import { Icone, Marque } from './icones'
+import { MaCle } from './MaCle'
 import { ReglagesSite } from './ReglagesSite'
 
 type Props = {
@@ -21,6 +22,7 @@ type Props = {
 export function VosSites({ moi, csrf, onOuvrir, onLogout, onRecharger, onGitHub }: Props) {
   const [vue, setVue] = useState<'sites' | 'creer' | 'comptes'>('sites')
   const [regle, setRegle] = useState<string | null>(null)
+  const [cle, setCle] = useState(false)
   const [effacer, setEffacer] = useState(false)
   const [erreur, setErreur] = useState('')
   const sites = moi.sites ?? []
@@ -63,15 +65,17 @@ export function VosSites({ moi, csrf, onOuvrir, onLogout, onRecharger, onGitHub 
             <h2 className="studio__h2">GitHub</h2>
             <ConnexionGitHub login={moi.github?.login ?? ''} appareil={moi.github?.appareil ?? false} csrf={csrf} onChange={onGitHub} />
           </section>
-          {moi.role === 'createur' && (
-            <section>
+          <section>
               <h2 className="studio__h2">Votre compte</h2>
-              <button type="button" className="bouton-clair bouton-danger" onClick={() => setEffacer(true)}>Supprimer mon compte et mes sites</button>
+              <div className="groupe__actions">
+                <button type="button" className="bouton-clair" onClick={() => setCle(true)}><Icone nom="cle" />Changer ma clé</button>
+                {moi.role === 'createur' && <button type="button" className="bouton-clair bouton-danger" onClick={() => setEffacer(true)}>Supprimer mon compte et mes sites</button>}
+              </div>
               {erreur && <p role="alert" className="erreur-champ"><Icone nom="alerte" />{erreur}</p>}
-            </section>
-          )}
+          </section>
         </main>
       )}
+      {cle && <MaCle email={moi.email} csrf={csrf} local={moi.local} onFermer={() => setCle(false)} onFini={onLogout} />}
       {effacer && <Confirmer titre="Supprimer votre compte ?" action="Tout supprimer" onNon={() => setEffacer(false)}
         texte="Votre adresse, vos sites et leurs versions sont effacés du serveur, sans retour possible. Vos dépôts GitHub ne sont pas touchés."
         onOui={() => { supprimerMonCompte(csrf).then(onLogout).catch((e) => { setErreur(messageOf(e)); setEffacer(false) }) }} />}

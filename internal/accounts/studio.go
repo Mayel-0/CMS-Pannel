@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS github (
 	login  TEXT NOT NULL,
 	secret BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS journal (at TEXT NOT NULL, by TEXT NOT NULL, action TEXT NOT NULL, cible TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS signups (email TEXT NOT NULL, at INTEGER NOT NULL);`
 
 func createStudio(db *sql.DB) error {

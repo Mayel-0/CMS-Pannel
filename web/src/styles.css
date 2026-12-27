@@ -581,3 +581,28 @@ a.bouton-clair { text-decoration: none; }
 }
 .versions td .lien { text-align: left; white-space: nowrap; }
 @media (max-width: 899px) { .versions td .lien { white-space: normal; } }
+
+/* ---------- Comptes et clés (v1.6) ---------- */
+.confirmation { display: flex; flex-direction: column; align-items: stretch; gap: var(--e-5); }
+.confirmation p { margin: 0; }
+.confirmation > .bouton-plein { align-self: flex-start; }
+.comptes__ajout { grid-template-columns: 1fr 1fr 1fr; }
+.comptes__ajout .bouton-plein { justify-self: start; }
+.comptes__ajout .check { grid-column: 1 / -1; min-height: 0; }
+.comptes__regler { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--e-3); width: 100%; }
+.comptes__regler .champ { flex: 1 1 12rem; }
+.code-activation .champ__aide { margin: var(--e-4) 0 0; }
+.studio .champ--filtre { margin: 0; }
+.tableau td { vertical-align: middle; }
+.tableau td:first-child { font-weight: 700; overflow-wrap: anywhere; }
+.tableau__vide { margin: 0; padding: var(--e-4); color: var(--encre-doux); }
+.carte-studio .check { margin-top: var(--e-3); }
+.journal { margin-top: var(--e-5); }
+.journal summary { min-height: 44px; font-weight: 700; cursor: pointer; }
+.journal ul { list-style: none; margin: 0; padding: 0; }
+.journal li { display: grid; grid-template-columns: 13rem 1fr auto; gap: var(--e-4); padding: var(--e-2) 0; border-top: 1px solid var(--filet); font-size: var(--t-1); overflow-wrap: anywhere; }
+.journal time, .journal small { color: var(--encre-doux); font-size: inherit; }
+@media (max-width: 899px) {
+  .comptes__ajout { grid-template-columns: minmax(0, 1fr); }
+  .journal li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

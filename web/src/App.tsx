@@ -8,6 +8,7 @@ import { LeaveWarning } from './LeaveWarning'
 import { UnsavedContext } from './unsaved'
 import { ed25519Supported } from './crypto'
 import { KeyStep } from './KeyStep'
+import { MaCle } from './MaCle'
 import { Icone, Marque } from './icones'
 import { VosSites } from './VosSites'
 
@@ -29,6 +30,7 @@ const CLIENT = { role: 'client' } as Moi
 
 export function App() {
   const [moi, setMoi] = useState<Moi | null>(null)
+  const [cle, setCle] = useState(false)
   const [site, setSite] = useState('')
   const [options, setOptions] = useState<Options>({ inscription: false, local: false })
   const [step, setStep] = useState<Step>({ name: 'loading' })
@@ -107,7 +109,8 @@ export function App() {
   if (session) {
     return (
       <UnsavedContext.Provider value={unsaved}>
-        <Editor key={site} csrf={session.csrf} email={session.email} modeles={moi?.modeles} onSites={gere ? () => unsaved.guard(() => ouvrir('')) : undefined} onLogout={() => unsaved.guard(() => void leave())} />
+        <Editor key={site} csrf={session.csrf} email={session.email} modeles={moi?.modeles} onSites={gere ? () => unsaved.guard(() => ouvrir('')) : undefined} onCle={() => unsaved.guard(() => setCle(true))} onLogout={() => unsaved.guard(() => void leave())} />
+        {cle && <MaCle email={session.email} csrf={session.csrf} local={options.local} onFermer={() => setCle(false)} onFini={() => { setCle(false); void leave() }} />}
         {pendingAction && <LeaveWarning changes={changes} onContinue={continueAnyway} onCancel={() => setPendingAction(null)} />}
       </UnsavedContext.Provider>
     )
