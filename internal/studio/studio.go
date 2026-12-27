@@ -61,12 +61,14 @@ type Service struct {
 	locks     sync.Map // identifiant de site -> *sync.Mutex
 	creation  sync.Mutex
 	appareils appareils
-	now       func() time.Time
+	// inscriptions borne les inscriptions traitées en arrière-plan.
+	inscriptions chan struct{}
+	now          func() time.Time
 }
 
 // New crée le service.
 func New(c Config) *Service {
-	return &Service{Config: c, now: time.Now, appareils: appareils{m: map[string]demandeAppareil{}}}
+	return &Service{Config: c, now: time.Now, inscriptions: make(chan struct{}, 20), appareils: appareils{m: map[string]demandeAppareil{}}}
 }
 
 // Cible est le site d'une requête, une fois le droit d'accès vérifié.

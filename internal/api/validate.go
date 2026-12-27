@@ -19,10 +19,18 @@ func (noLoader) Load(url string) (any, error) {
 
 const schemaURL = "mem:///schema.json"
 
+// validations : deux à la fois, bornées d'avance (cout.go), pour qu'un site ne ralentisse pas les autres.
+var validations = make(chan struct{}, 2)
+
 // validate vérifie `doc` contre `schema`. Les mots-clés d'extension (x-widget…)
 // sont ignorés par la validation. Renvoie des messages en français, ou une erreur
 // si le schéma lui-même est inutilisable (erreur du site, pas du client).
 func validate(schema, doc []byte) ([]string, error) {
+	if err := verifierCout(schema, doc); err != nil {
+		return nil, err
+	}
+	validations <- struct{}{}
+	defer func() { <-validations }()
 	sch, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
 	if err != nil {
 		return nil, fmt.Errorf("schéma illisible : %w", err)

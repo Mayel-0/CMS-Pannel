@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -36,6 +37,9 @@ func (s *Service) inscriptionOuverte(ctx context.Context) bool {
 	return s.Inscription
 }
 
+// inscriptionDelai : retard maximal, tiré au hasard, avant de traiter une inscription.
+var inscriptionDelai = 300 * time.Millisecond
+
 const msgInscription = "Si cette adresse peut être inscrite, un code d'activation vient d'y être envoyé."
 
 // inscription : même réponse que l'adresse soit neuve, déjà prise ou en attente.
@@ -53,13 +57,7 @@ func (s *Service) inscription(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusBadRequest, "Cette adresse email n'est pas valable.")
 		return
 	}
-	role := accounts.RoleCreateur
-	if s.Local {
-		if n, err := s.Comptes.Activated(r.Context()); err == nil && n == 0 {
-			role = accounts.RoleAdmin // sur son propre PC, le premier inscrit est chez lui
-		}
-	}
-	code, ok, err := s.Comptes.Signup(r.Context(), addr.Address, role)
+	err = s.Comptes.CheckSignup(r.Context(), addr.Address)
 	if errors.Is(err, accounts.ErrBadEmail) {
 		erreur(w, http.StatusBadRequest, "Cette adresse email n'est pas valable.")
 		return
@@ -72,15 +70,42 @@ func (s *Service) inscription(w http.ResponseWriter, r *http.Request) {
 		echec(w, "inscription", err)
 		return
 	}
-	if ok {
-		// Envoi à part : la durée de la réponse ne dit pas si l'adresse était neuve.
+	// Le reste à part, l'un après l'autre : ni la réponse ni sa durée ne disent si l'adresse était déjà connue.
+	select {
+	case s.inscriptions <- struct{}{}:
 		go func() {
-			if err := s.Mailer.Send(strings.ToLower(addr.Address), "Votre code d'activation", s.messageActivation(addr.Address, code)); err != nil {
-				log.Printf("studio : email d'inscription non envoyé : %v", err)
-			}
+			defer func() { <-s.inscriptions }()
+			// Attente au hasard : la requête suivante ne révèle pas non plus ce qui vient d'être écrit.
+			time.Sleep(rand.N(inscriptionDelai))
+			s.inscrire(context.WithoutCancel(r.Context()), addr.Address)
 		}()
+	default:
+		erreur(w, http.StatusTooManyRequests, "Beaucoup de demandes en même temps. Réessayez dans un instant.")
+		return
 	}
 	repondre(w, http.StatusOK, map[string]string{"message": msgInscription})
+}
+
+func (s *Service) inscrire(ctx context.Context, email string) {
+	s.creation.Lock()
+	role := accounts.RoleCreateur
+	if s.Local {
+		if n, err := s.Comptes.Activated(ctx); err == nil && n == 0 {
+			role = accounts.RoleAdmin // sur son propre PC, le premier inscrit est chez lui
+		}
+	}
+	code, ok, err := s.Comptes.Signup(ctx, email, role)
+	s.creation.Unlock()
+	if err != nil {
+		log.Printf("studio : inscription : %v", err)
+		return
+	}
+	if !ok {
+		return
+	}
+	if err := s.Mailer.Send(strings.ToLower(email), "Votre code d'activation", s.messageActivation(email, code)); err != nil {
+		log.Printf("studio : email d'inscription non envoyé : %v", err)
+	}
 }
 
 func (s *Service) messageActivation(email, code string) string {

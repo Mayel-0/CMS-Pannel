@@ -46,7 +46,7 @@ func (b *boite) Send(to, _, body string) error {
 }
 
 func (b *boite) dernier(to string) string {
-	for range 200 { // l'email d'inscription part à part
+	for range 400 { // l'email d'inscription part à part
 		b.mu.Lock()
 		l := b.msgs[to]
 		b.mu.Unlock()
@@ -496,7 +496,7 @@ func TestInscription(t *testing.T) {
 	if got := anon.ok("POST", "/api/enrol/demande", map[string]string{"email": "Mael@test.fr"})["message"]; got != reponse {
 		t.Errorf("la réponse révèle un compte : %v", got)
 	}
-	time.Sleep(20 * time.Millisecond)
+	time.Sleep(400 * time.Millisecond)
 	if b.boite.nombre("mael@test.fr") != avant {
 		t.Error("un compte actif ne doit pas recevoir de code d'activation")
 	}
@@ -504,7 +504,7 @@ func TestInscription(t *testing.T) {
 	// Même adresse deux fois de suite : un seul email.
 	b.boite.dernier("neuf@test.fr")
 	anon.ok("POST", "/api/enrol/demande", map[string]string{"email": "neuf@test.fr"})
-	time.Sleep(20 * time.Millisecond)
+	time.Sleep(400 * time.Millisecond)
 	if n := b.boite.nombre("neuf@test.fr"); n != 1 {
 		t.Errorf("%d emails envoyés à la même adresse", n)
 	}
@@ -536,15 +536,19 @@ func TestSupprimerSonCompte(t *testing.T) {
 
 func TestInscriptionsLimiteesParJour(t *testing.T) {
 	b := nouveauBanc(t, false)
-	anon, limite := &client{b: b}, 0
-	for i := range 60 {
-		if anon.appel("POST", "/api/enrol/demande", map[string]string{"email": string(rune('a'+i%26)) + string(rune('a'+i/26)) + "@test.fr"}).Code == 429 {
-			limite++
-		}
+	anon := &client{b: b}
+	for i := range 90 {
+		anon.appel("POST", "/api/enrol/demande", map[string]string{"email": string(rune('a'+i%26)) + string(rune('a'+i/26)) + "@test.fr"})
+		time.Sleep(12 * time.Millisecond)
 	}
-	if limite != 20 {
-		t.Errorf("%d refus sur 60, 20 attendus", limite)
+	time.Sleep(400 * time.Millisecond)
+	b.boite.mu.Lock()
+	envoyes := len(b.boite.msgs)
+	b.boite.mu.Unlock()
+	if envoyes > 40 || envoyes < 30 {
+		t.Errorf("%d emails partis en un jour, 40 au plus", envoyes)
 	}
+	anon.refuse(429, "POST", "/api/enrol/demande", map[string]string{"email": "encore@test.fr"})
 }
 
 func TestVersionLocale(t *testing.T) {

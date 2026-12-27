@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
@@ -28,6 +29,11 @@ const (
 // des images d'origine du site (ex. caliente.jpg). Ni « / », ni « .. », ni fichier caché : rien ne sort
 // de uploads/, et seuls JPEG et PNG sont servis.
 var uploadName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}\.(jpg|jpeg|png)$`)
+
+// decodages limite la mémoire : douze images de 16 Mpx envoyées ensemble (47 Ko chacune) prenaient 800 Mo.
+var decodages = make(chan struct{}, 1)
+
+const decodageMax = 10 * time.Second // attente avant d'abandonner
 
 var errTooBig = errors.New("fichier trop volumineux")
 
@@ -52,7 +58,17 @@ func (h *handler) postUpload(w http.ResponseWriter, r *http.Request, st store.Co
 		writeError(w, http.StatusBadRequest, "Aucune image n'a été reçue.")
 		return
 	}
+	// Une image décodée prend bien plus de mémoire que son fichier : une à la fois.
+	select {
+	case decodages <- struct{}{}:
+	case <-time.After(decodageMax):
+		writeError(w, http.StatusServiceUnavailable, "Beaucoup d'images arrivent en même temps. Réessayez dans un instant.")
+		return
+	case <-r.Context().Done():
+		return
+	}
 	data, ext, status, msg := cleanImage(raw)
+	<-decodages
 	if status != 0 {
 		writeError(w, status, msg)
 		return

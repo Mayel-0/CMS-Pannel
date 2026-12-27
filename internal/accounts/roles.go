@@ -107,6 +107,21 @@ func (s *Store) CreateWithRole(ctx context.Context, email, siteID string, role R
 	return s.insertAccount(ctx, email, siteID, role)
 }
 
+// CheckSignup dit tout de suite ce qui ne dépend pas de l'adresse elle-même : sa forme, et la limite du jour.
+func (s *Store) CheckSignup(ctx context.Context, email string) error {
+	if _, err := normalizeEmail(email); err != nil {
+		return err
+	}
+	var today int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signups WHERE at >= ?`, s.now().Add(-24*time.Hour).Unix()).Scan(&today); err != nil {
+		return err
+	}
+	if today >= signupPerDay {
+		return ErrSignupLimit
+	}
+	return nil
+}
+
 // Signup inscrit un créateur et renvoie son code d'activation, à envoyer à SON adresse : la recevoir prouve
 // qu'elle est à lui. Une adresse déjà utilisée par un compte actif, client ou révoqué ne renvoie rien
 // (ok = false) : l'appelant répond la même chose dans tous les cas, pour ne rien révéler.
@@ -139,6 +154,10 @@ func (s *Store) Signup(ctx context.Context, email string, role Role) (token stri
 	if recent > 0 {
 		return "", false, nil
 	}
+	// Noté dans tous les cas, adresse connue ou non : même travail, même limite.
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signups (email, at) VALUES (?, ?)`, addr, now.Unix()); err != nil {
+		return "", false, err
+	}
 	token, err = s.insertAccount(ctx, addr, "", role)
 	if errors.Is(err, ErrAccountExists) {
 		token, ok, err = s.renewSignup(ctx, addr, role)
@@ -146,9 +165,6 @@ func (s *Store) Signup(ctx context.Context, email string, role Role) (token stri
 			return "", false, err
 		}
 	} else if err != nil {
-		return "", false, err
-	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signups (email, at) VALUES (?, ?)`, addr, now.Unix()); err != nil {
 		return "", false, err
 	}
 	return token, true, nil

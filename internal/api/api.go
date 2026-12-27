@@ -247,6 +247,11 @@ func (h *handler) putPage(w http.ResponseWriter, r *http.Request, st store.Conte
 		return
 	}
 	problems, err := validate(schema, body)
+	if errors.Is(err, ErrTropComplexe) {
+		log.Printf("api : %s : %v", p.ID, err)
+		writeError(w, http.StatusUnprocessableEntity, "Cette page est trop volumineuse ou trop complexe pour être vérifiée. Raccourcissez-la.")
+		return
+	}
 	if err != nil {
 		serverError(w, "validation", err)
 		return
