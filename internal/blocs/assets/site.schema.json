@@ -25,7 +25,8 @@
       "type": "string",
       "title": "Nom affiché",
       "maxLength": 80,
-      "x-groupe": "identite"
+      "x-groupe": "identite",
+      "x-widget": "ligne"
     },
     "logo": {
       "type": "string",
@@ -39,7 +40,8 @@
       "type": "string",
       "title": "Phrase du pied de page",
       "maxLength": 160,
-      "x-groupe": "identite"
+      "x-groupe": "identite",
+      "x-widget": "ligne"
     },
     "theme": {
       "type": "string",
@@ -110,7 +112,8 @@
       "type": "string",
       "title": "Email",
       "maxLength": 120,
-      "x-groupe": "contact"
+      "x-groupe": "contact",
+      "x-widget": "ligne"
     },
     "adresse": {
       "type": "string",

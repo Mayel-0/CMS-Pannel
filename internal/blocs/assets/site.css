@@ -122,3 +122,6 @@ hr { border: 0; border-top: 1px solid var(--trait); margin: 0; }
   .duo-gauche .duo-photo { order: 0; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Aperçu de l'éditeur seulement : ce qu'il reste à remplir. Jamais présent sur le site. */
+.indice { display: inline-block; padding: 12px 18px; border: 1.5px dashed var(--doux); border-radius: var(--coins); color: var(--doux); }

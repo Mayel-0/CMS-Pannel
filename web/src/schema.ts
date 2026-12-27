@@ -24,6 +24,10 @@ export type Schema = {
   'x-emplacements'?: string[] // catalogue : champ affiché seulement pour ces emplacements de catégorie
   'x-catalogue'?: boolean // page « Produits » : catégories + produits (catalogue.ts)
   'x-enumCourts'?: Record<string, string> // libellé court d'une valeur, dans une phrase (« la carte »)
+  'x-blocs'?: boolean // page faite de blocs (blocs.ts)
+  'x-familles'?: Record<string, string> // rangement des blocs dans la liste « Ajouter »
+  'x-famille'?: string
+  $defs?: Record<string, Schema> // un type de bloc = une définition
   uniqueItems?: boolean
   maxItems?: number
 }

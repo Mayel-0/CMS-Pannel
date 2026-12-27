@@ -286,10 +286,10 @@ func (c *Client) Blob(ctx context.Context, repo, sha string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(strings.ReplaceAll(b.Content, "\n", ""))
 }
 
-// Init pose un premier commit dans un dépôt vide (l'API Git refuse d'écrire sans aucun commit).
-func (c *Client) Init(ctx context.Context, repo, branch, readme string) error {
+// Init pose un premier commit sur la branche principale d'un dépôt vide (l'API Git refuse d'écrire sans aucun commit).
+func (c *Client) Init(ctx context.Context, repo, readme string) error {
 	return access(c.do(ctx, "PUT", "/repos/"+repo+"/contents/README.md", map[string]any{
-		"message": "Premier commit", "branch": branch,
+		"message": "Premier commit",
 		"content": base64.StdEncoding.EncodeToString([]byte(readme)),
 	}, nil))
 }

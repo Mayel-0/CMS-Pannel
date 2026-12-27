@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { ChoiceList, ChoiceSelect } from './ChoiceField'
 import { Icone, type NomIcone } from './icones'
 import { ImageField } from './ImageField'
+import { CouleurField, LienField } from './champs'
 import { complementOf, counterText, isAbsolute, isFilled, isPlus, kindOf, valueAt, type Groupe, type Schema } from './schema'
 
 // `path` : chemin du champ dans le JSON de la page (« hero.titre »), repris par l'attribut data-cms du site.
@@ -24,6 +25,8 @@ export function FormField({ name, path = name, schema, value, onChange }: Props)
   if (kind === 'object') return <Fields path={path} schema={schema} value={value} onChange={onChange} group={label} />
   if (kind === 'array') return <ListField label={label} path={path} schema={schema} value={value} onChange={onChange} />
   if (schema['x-choix']) return <ChoiceSelect label={label} path={path} schema={schema} value={value} onChange={onChange} />
+  if (schema['x-widget'] === 'lien') return <LienField label={label} path={path} schema={schema} value={value} onChange={onChange} />
+  if (schema['x-widget'] === 'couleur') return <CouleurField label={label} path={path} schema={schema} value={value} onChange={onChange} />
   return <Leaf label={label} path={path} kind={kind} schema={schema} value={value} onChange={onChange} />
 }
 
@@ -153,12 +156,13 @@ export function itemName(entry: unknown, item: Schema, fallback: string): string
 
 function ListField({ label, path, schema, value, onChange }: Omit<Props, 'name'> & { label: string }) {
   const icone = useContext(SectionIcon)
+  const [neuf, setNeuf] = useState(-1) // élément qui vient d'être ajouté : ouvert d'emblée
   const list = Array.isArray(value) ? value : []
   const item = schema.items ?? { type: 'string' as const }
   const blocks = kindOf(item) === 'object' && item['x-widget'] !== 'image'
   if (item['x-choix']) return <ChoiceList label={label} path={path ?? ''} schema={schema} value={value} onChange={onChange} />
   const add = (
-    <button type="button" className="ajouter" onClick={() => onChange([...list, emptyValue(item)])}>
+    <button type="button" className="ajouter" onClick={() => { setNeuf(list.length); onChange([...list, emptyValue(item)]) }}>
       <Icone nom="plus" />{schema['x-ajouter'] ?? `Ajouter à « ${label} »`}
     </button>
   )
@@ -177,13 +181,13 @@ function ListField({ label, path, schema, value, onChange }: Omit<Props, 'name'>
         const name = itemName(entry, item, fallback)
         const set = (v: unknown) => onChange(list.map((e, j) => (j === i ? v : e)))
         const remove = (
-          <button type="button" className="bouton-clair bouton-danger" onClick={() => onChange(list.filter((_, j) => j !== i))}>
+          <button type="button" className="bouton-clair bouton-danger" onClick={() => { setNeuf(-1); onChange(list.filter((_, j) => j !== i)) }}>
             Supprimer « {name} »
           </button>
         )
         // Objets : un bloc replié par élément, nommé par son contenu (comme les blocs d'un éditeur de thème).
         return blocks ? (
-          <details key={i} className="bloc">
+          <details key={i} className="bloc" open={neuf === i || undefined}>
             <summary>{name}<Icone nom="chevron" /></summary>
             <div className="bloc__champs">
               <Fields path={`${path}.${i}`} schema={item} value={entry} onChange={set} />
@@ -202,7 +206,7 @@ function ListField({ label, path, schema, value, onChange }: Omit<Props, 'name'>
   )
 }
 
-function emptyValue(s: Schema): unknown {
+export function emptyValue(s: Schema): unknown {
   switch (kindOf(s)) {
     case 'object':
       return Object.fromEntries(Object.entries(s.properties ?? {}).map(([k, sub]) => [k, emptyValue(sub)]))
@@ -275,7 +279,7 @@ function Leaf({ label, path, kind, schema, value, onChange }: LeafProps) {
   }
 
   const common = { id, value: text, maxLength: schema.maxLength, readOnly: locked, 'aria-describedby': describedBy }
-  const longText = schema['x-widget'] === 'textarea' || (schema.maxLength ?? 0) > LONG_TEXT
+  const longText = schema['x-widget'] === 'textarea' || (schema['x-widget'] !== 'ligne' && (schema.maxLength ?? 0) > LONG_TEXT)
   if (longText) return wrap(<textarea {...common} rows={3} onChange={(e) => onChange(e.target.value)} />)
   return wrap(<input {...common} type={inputType(schema)} onChange={(e) => onChange(e.target.value)} />)
 }

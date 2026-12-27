@@ -127,6 +127,7 @@ func CSSBase() string { return css }
 type Options struct {
 	Racine   string                     // préfixe des pages et fichiers du site (« ./ », « ../ », « /s/mon-site/ »)
 	Image    func(chemin string) string // adresse d'une image « uploads/… » ; nil = Racine + chemin
+	Apercu   bool                       // aperçu de l'éditeur : un bloc encore vide dit quoi remplir
 	Fichiers bool                       // site exporté : liens vers …/index.html, lisible sans serveur
 }
 
@@ -283,6 +284,12 @@ func rendre(nom string, m Manifeste, p Page, contenu, global map[string]any, op 
 		},
 		"courriel":  func(v any) template.URL { return op.lien("mailto:" + texte(v)) },
 		"telephone": func(v any) template.URL { return tel(texte(v)) },
+		"indice": func(s string) string {
+			if op.Apercu {
+				return s
+			}
+			return ""
+		},
 		"avec": func(b map[string]any, i int, site map[string]any) map[string]any {
 			return map[string]any{"b": b, "site": site, "premier": i == 0}
 		},

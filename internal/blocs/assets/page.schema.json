@@ -19,7 +19,8 @@
       "type": "string",
       "title": "Titre de l'onglet",
       "description": "Affiché par Google et dans l'onglet du navigateur.",
-      "maxLength": 70
+      "maxLength": 70,
+      "x-widget": "ligne"
     },
     "description": {
       "type": "string",
@@ -279,7 +280,8 @@
         "titre": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 90
+          "maxLength": 90,
+          "x-widget": "ligne"
         },
         "texte": {
           "type": "string",
@@ -300,7 +302,8 @@
           "description": "Lue aux personnes qui ne voient pas la photo.",
           "maxLength": 160,
           "x-si": "photo",
-          "x-niveau": "plus"
+          "x-niveau": "plus",
+          "x-widget": "ligne"
         },
         "bouton": {
           "type": "string",
@@ -356,7 +359,8 @@
         "texte": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "niveau": {
           "type": "string",
@@ -448,7 +452,8 @@
         "titre": {
           "type": "string",
           "title": "Titre de la liste",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "points": {
           "type": "array",
@@ -458,7 +463,8 @@
           "items": {
             "type": "string",
             "title": "Point",
-            "maxLength": 200
+            "maxLength": 200,
+            "x-widget": "ligne"
           }
         }
       }
@@ -495,12 +501,14 @@
           "description": "Lue aux personnes qui ne voient pas la photo.",
           "maxLength": 160,
           "x-si": "photo",
-          "x-niveau": "plus"
+          "x-niveau": "plus",
+          "x-widget": "ligne"
         },
         "legende": {
           "type": "string",
           "title": "Légende",
-          "maxLength": 160
+          "maxLength": 160,
+          "x-widget": "ligne"
         },
         "taille": {
           "type": "string",
@@ -538,7 +546,8 @@
         "titre": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "texte": {
           "type": "string",
@@ -559,11 +568,12 @@
           "description": "Lue aux personnes qui ne voient pas la photo.",
           "maxLength": 160,
           "x-si": "photo",
-          "x-niveau": "plus"
+          "x-niveau": "plus",
+          "x-widget": "ligne"
         },
         "cote": {
           "type": "string",
-          "title": "Photo",
+          "title": "Place de la photo",
           "enum": [
             "droite",
             "gauche"
@@ -612,7 +622,8 @@
         "titre": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "photos": {
           "type": "array",
@@ -627,7 +638,8 @@
               "legende": {
                 "type": "string",
                 "title": "Légende",
-                "maxLength": 120
+                "maxLength": 120,
+                "x-widget": "ligne"
               },
               "photo": {
                 "type": "string",
@@ -642,7 +654,8 @@
                 "description": "Lue aux personnes qui ne voient pas la photo.",
                 "maxLength": 160,
                 "x-si": "photo",
-                "x-niveau": "plus"
+                "x-niveau": "plus",
+                "x-widget": "ligne"
               }
             }
           }
@@ -671,7 +684,8 @@
         "titre": {
           "type": "string",
           "title": "Titre au-dessus des cartes",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "colonnes": {
           "type": "string",
@@ -700,7 +714,8 @@
               "titre": {
                 "type": "string",
                 "title": "Titre",
-                "maxLength": 90
+                "maxLength": 90,
+                "x-widget": "ligne"
               },
               "etiquette": {
                 "type": "string",
@@ -728,7 +743,8 @@
                 "description": "Lue aux personnes qui ne voient pas la photo.",
                 "maxLength": 160,
                 "x-si": "photo",
-                "x-niveau": "plus"
+                "x-niveau": "plus",
+                "x-widget": "ligne"
               },
               "bouton": {
                 "type": "string",
@@ -772,7 +788,8 @@
         "titre": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "presentation": {
           "type": "string",
@@ -799,7 +816,8 @@
               "nom": {
                 "type": "string",
                 "title": "Nom",
-                "maxLength": 90
+                "maxLength": 90,
+                "x-widget": "ligne"
               },
               "prix": {
                 "type": "string",
@@ -832,7 +850,8 @@
                 "description": "Lue aux personnes qui ne voient pas la photo.",
                 "maxLength": 160,
                 "x-si": "photo",
-                "x-niveau": "plus"
+                "x-niveau": "plus",
+                "x-widget": "ligne"
               }
             }
           }
@@ -861,7 +880,8 @@
         "titre": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "etiquettes": {
           "type": "array",
@@ -898,7 +918,8 @@
         "titre": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "questions": {
           "type": "array",
@@ -913,7 +934,8 @@
               "question": {
                 "type": "string",
                 "title": "Question",
-                "maxLength": 160
+                "maxLength": 160,
+                "x-widget": "ligne"
               },
               "reponse": {
                 "type": "string",
@@ -955,7 +977,8 @@
         "auteur": {
           "type": "string",
           "title": "Auteur",
-          "maxLength": 90
+          "maxLength": 90,
+          "x-widget": "ligne"
         }
       }
     },
@@ -1040,7 +1063,8 @@
         "titre": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "texte": {
           "type": "string",
@@ -1086,7 +1110,8 @@
         "titre": {
           "type": "string",
           "title": "Titre",
-          "maxLength": 120
+          "maxLength": 120,
+          "x-widget": "ligne"
         },
         "texte": {
           "type": "string",

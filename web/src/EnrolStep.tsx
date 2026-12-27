@@ -3,13 +3,13 @@ import { ApiError, enrol } from './api'
 import { generateKeyPair } from './crypto'
 import { Icone } from './icones'
 
-type Props = { onDone: () => void; onBack: () => void }
+type Props = { email?: string; token?: string; libre?: boolean; onDone: () => void; onBack: () => void }
 
-export function EnrolStep({ onDone, onBack }: Props) {
+export function EnrolStep({ email: emailRecu = '', token: codeRecu = '', libre = false, onDone, onBack }: Props) {
   const emailId = useId()
   const tokenId = useId()
-  const [email, setEmail] = useState('')
-  const [token, setToken] = useState('')
+  const [email, setEmail] = useState(emailRecu)
+  const [token, setToken] = useState(codeRecu)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [keyUrl, setKeyUrl] = useState('')
@@ -43,7 +43,7 @@ export function EnrolStep({ onDone, onBack }: Props) {
   return (
     <form onSubmit={submit} noValidate>
       <h1>Première connexion</h1>
-      <p className="etapes">Saisissez l’adresse email et le code d’activation que Maël vous a transmis. Votre clé sera créée pour vous.</p>
+      <p className="etapes">{libre ? 'Saisissez votre adresse email et le code d’activation reçu.' : 'Saisissez l’adresse email et le code d’activation que Maël vous a transmis.'} Votre clé sera créée pour vous.</p>
       <div className="champ">
         <label htmlFor={emailId}>Adresse email</label>
         <input id={emailId} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

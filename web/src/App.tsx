@@ -1,17 +1,36 @@
-import { useEffect, useMemo, useState } from 'react'
-import { currentSession, logout, type Session } from './api'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { currentSession, getMoi, getOptions, logout, ouvrirSite, type Moi, type Options, type Session } from './api'
 import { CodeStep } from './CodeStep'
 import { Editor } from './Editor'
 import { EnrolStep } from './EnrolStep'
+import { InscriptionStep } from './InscriptionStep'
 import { LeaveWarning } from './LeaveWarning'
 import { UnsavedContext } from './unsaved'
 import { ed25519Supported } from './crypto'
 import { KeyStep } from './KeyStep'
 import { Icone, Marque } from './icones'
+import { VosSites } from './VosSites'
 
-type Step = { name: 'loading' } | { name: 'key' } | { name: 'enrol' } | { name: 'code'; email: string; pending: string }
+type Step = { name: 'loading' } | { name: 'key' } | { name: 'enrol'; email?: string; token?: string } | { name: 'inscription' } | { name: 'code'; email: string; pending: string }
+
+const SITE = /^#\/site\/([a-z0-9-]+)$/
+const siteDuLien = () => SITE.exec(location.hash)?.[1] ?? ''
+
+// Lien reçu par email : « #activation=…&email=… ». Retiré aussitôt de la barre d'adresse et de l'historique.
+function activation(): { email: string; token: string } | null {
+  if (!location.hash.startsWith('#activation=')) return null
+  const p = new URLSearchParams(location.hash.slice(1))
+  history.replaceState(null, '', location.pathname)
+  return { token: p.get('activation') ?? '', email: p.get('email') ?? '' }
+}
+
+// Rôle inconnu ou route absente : écran du client, le plus restreint. Le serveur vérifie de toute façon chaque droit.
+const CLIENT = { role: 'client' } as Moi
 
 export function App() {
+  const [moi, setMoi] = useState<Moi | null>(null)
+  const [site, setSite] = useState('')
+  const [options, setOptions] = useState<Options>({ inscription: false, local: false })
   const [step, setStep] = useState<Step>({ name: 'loading' })
   const [session, setSession] = useState<Session | null>(null)
   const [supported, setSupported] = useState(true)
@@ -21,11 +40,30 @@ export function App() {
 
   useEffect(() => {
     ed25519Supported().then(setSupported)
+    getOptions().then((o) => setOptions({ inscription: o.inscription === true, local: o.local === true })).catch(() => undefined)
+    const code = activation()
     currentSession().then((s) => {
       setSession(s)
-      setStep({ name: 'key' })
+      setStep(code && !s ? { name: 'enrol', ...code } : { name: 'key' })
     })
   }, [])
+
+  const recharger = useCallback(async () => {
+    const m = await getMoi().catch(() => null)
+    setMoi((avant) => (m?.role ? m : avant ?? CLIENT))
+    return m
+  }, [])
+  useEffect(() => {
+    if (!session) return setMoi(null)
+    void recharger().then((m) => { if (m?.sites?.some((s) => s.id === siteDuLien())) ouvrir(siteDuLien()) })
+  }, [session, recharger])
+
+  function ouvrir(id: string) {
+    ouvrirSite(id)
+    setSite(id)
+    history.replaceState(null, '', id ? `#/site/${id}` : location.pathname)
+    if (!id) void recharger()
+  }
 
   // Ferme l'onglet ou recharge : le navigateur affiche sa propre confirmation.
   useEffect(() => {
@@ -43,6 +81,9 @@ export function App() {
   async function leave() {
     if (session) await logout(session.csrf).catch(() => undefined)
     setChanges(0)
+    ouvrirSite('')
+    setSite('')
+    history.replaceState(null, '', location.pathname)
     setSession(null)
   }
 
@@ -55,10 +96,18 @@ export function App() {
 
   if (step.name === 'loading') return <main className="attente"><p>Chargement…</p></main>
 
+  if (session && !moi) return <main className="attente"><p>Chargement…</p></main>
+
+  const gere = moi?.role === 'admin' || moi?.role === 'createur'
+  if (session && moi && gere && !site) {
+    return <VosSites moi={moi} csrf={session.csrf} onLogout={() => void leave()} onRecharger={async () => { await recharger() }}
+      onOuvrir={ouvrir} onGitHub={(login) => { setMoi({ ...moi, github: { appareil: moi.github?.appareil ?? false, login } }) }} />
+  }
+
   if (session) {
     return (
       <UnsavedContext.Provider value={unsaved}>
-        <Editor csrf={session.csrf} email={session.email} onLogout={() => unsaved.guard(() => void leave())} />
+        <Editor key={site} csrf={session.csrf} email={session.email} modeles={moi?.modeles} onSites={gere ? () => unsaved.guard(() => ouvrir('')) : undefined} onLogout={() => unsaved.guard(() => void leave())} />
         {pendingAction && <LeaveWarning changes={changes} onContinue={continueAnyway} onCancel={() => setPendingAction(null)} />}
       </UnsavedContext.Provider>
     )
@@ -74,15 +123,19 @@ export function App() {
           </p>
         )}
         {step.name === 'enrol' ? (
-          <EnrolStep onDone={() => setStep({ name: 'key' })} onBack={() => setStep({ name: 'key' })} />
+          <EnrolStep email={step.email} token={step.token} libre={options.inscription} onDone={() => setStep({ name: 'key' })} onBack={() => setStep({ name: 'key' })} />
+        ) : step.name === 'inscription' ? (
+          <InscriptionStep local={options.local} onBack={() => setStep({ name: 'key' })} onCode={(email) => setStep({ name: 'enrol', email })} />
         ) : step.name === 'key' ? (
           <KeyStep
             onDone={(email, pending) => setStep({ name: 'code', email, pending })}
             onFirstLogin={() => setStep({ name: 'enrol' })}
+            onInscription={options.inscription ? () => setStep({ name: 'inscription' }) : undefined}
           />
         ) : (
           <CodeStep
             email={step.email}
+            local={options.local}
             pending={step.pending}
             onDone={setSession}
             onRestart={() => setStep({ name: 'key' })}

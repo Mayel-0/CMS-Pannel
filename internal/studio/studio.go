@@ -216,6 +216,7 @@ func (s *Service) Routes(mux *http.ServeMux, protect func(http.Handler) http.Han
 	mux.HandleFunc("GET /s/{site}/{chemin...}", s.public)
 
 	priv("GET /api/moi", compte(s.moi))
+	priv("DELETE /api/moi", createur(s.supprimerCompte))
 	priv("POST /api/apercu", http.HandlerFunc(s.apercu))
 
 	priv("POST /api/sites", createur(s.creerSite))

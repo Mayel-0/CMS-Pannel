@@ -171,7 +171,7 @@ func (s *Service) pousser(ctx context.Context, site accounts.Site, a auteur, ava
 	}
 	head, items, err := gh.Snapshot(ctx, site.Repo, site.Branch)
 	if errors.Is(err, github.ErrEmpty) {
-		if err = gh.Init(ctx, site.Repo, site.Branch, lisezMoi(site)); err == nil {
+		if err = gh.Init(ctx, site.Repo, lisezMoi(site)); err == nil {
 			head, items, err = gh.Snapshot(ctx, site.Repo, site.Branch)
 		}
 	}

@@ -25,26 +25,27 @@ export function since(d: Date, now = new Date()): string {
 
 export const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
 
-type StateProps = { changes: number; save: SaveState; lastSave?: Date }
+// prive : site pas encore en ligne, on parle d'enregistrement et non de mise en ligne.
+type StateProps = { changes: number; save: SaveState; lastSave?: Date; prive?: boolean }
 
 // État d'enregistrement, lu avec le bouton Enregistrer posé juste après. La fin des phrases longues se cache sous 1280 px.
-export function SaveStatus({ changes, save, lastSave }: StateProps) {
+export function SaveStatus({ changes, save, lastSave, prive }: StateProps) {
   let mod = 'propre'
   let body: ReactNode = (
-    <><Icone nom="coche" /><span>Tout est en ligne{lastSave && <span className="etat__long"> {since(lastSave)}</span>}</span></>
+    <><Icone nom="coche" /><span>{prive ? 'Tout est enregistré' : 'Tout est en ligne'}{lastSave && <span className="etat__long"> {since(lastSave)}</span>}</span></>
   )
   if (save.kind === 'saving') {
     mod = 'enregistrement'
-    body = <span>Mise en ligne…</span>
+    body = <span>{prive ? 'Enregistrement…' : 'Mise en ligne…'}</span>
   } else if (save.kind === 'error') {
     mod = 'erreur'
     body = <><Icone nom="alerte" /><span>Pas enregistré</span></>
   } else if (changes > 0) {
     mod = 'modifie'
-    body = <span>{plural(changes, 'modification')}<span className="etat__long"> pas encore en ligne</span></span>
+    body = <span>{plural(changes, 'modification')}<span className="etat__long"> {prive ? 'à enregistrer' : 'pas encore en ligne'}</span></span>
   } else if (save.kind === 'ok') {
     mod = 'succes'
-    body = <><Icone nom="coche" /><span>En ligne à {time(save.at)}</span></>
+    body = <><Icone nom="coche" /><span>{prive ? 'Enregistré' : 'En ligne'} à {time(save.at)}</span></>
   }
   return <p className={`etat etat--${mod}`} role="status">{body}</p>
 }
@@ -52,14 +53,14 @@ export function SaveStatus({ changes, save, lastSave }: StateProps) {
 type SaveProps = StateProps & { canEdit: boolean; onSave: () => void }
 
 // La seule touche jaune de l'écran. Rien à enregistrer : « Enregistré », en creux (aria-disabled, reste lisible au clavier).
-export function SaveButton({ changes, save, canEdit, onSave }: SaveProps) {
+export function SaveButton({ changes, save, canEdit, onSave, prive }: SaveProps) {
   const saving = save.kind === 'saving'
   const idle = !canEdit || changes === 0 || saving
   const stamp = save.kind === 'ok' && changes === 0
   return (
     <button type="button" className={`enregistrer${stamp ? ' is-tampon' : ''}`} aria-disabled={idle}
       aria-keyshortcuts="Control+S Meta+S" onClick={() => { if (!idle) onSave() }}>
-      {idle ? <><Icone nom="coche" />{saving ? 'Mise en ligne…' : 'Enregistré'}</>
+      {idle ? <><Icone nom="coche" />{saving ? (prive ? 'Enregistrement…' : 'Mise en ligne…') : 'Enregistré'}</>
         : <>Enregistrer<span className="enregistrer__nombre" aria-hidden="true">{changes}</span></>}
     </button>
   )
@@ -91,6 +92,8 @@ type Props = StateProps & HistoryProps & {
   onHistory: () => void
   onLogout: () => void
   siteUrl?: string
+  onPages?: () => void // site en blocs, pour qui le gère
+  onSites?: () => void // comptes qui ont plusieurs sites
   children?: ReactNode // réglages d'aperçu, placés avant les actions
 }
 
@@ -120,18 +123,21 @@ export function EditorHeader(p: Props) {
             <Icone nom="etiquette" /><span>{catalogue.label}</span>
           </button>
         )}
+        {p.onPages && !catalogue && (
+          <button type="button" className="bouton-sombre bouton-sombre--cadre entete__produits" title="Gérer les pages" onClick={p.onPages}><Icone nom="pages" /><span>Pages</span></button>
+        )}
       </div>
       <div className="entete__droite">
         {!p.narrow && (
           <>
             {p.children}
             <UndoRedo canUndo={p.canUndo} canRedo={p.canRedo} onUndo={p.onUndo} onRedo={p.onRedo} />
-            <SaveStatus changes={p.changes} save={p.save} lastSave={p.lastSave} />
-            <SaveButton changes={p.changes} save={p.save} canEdit={p.canEdit} onSave={p.onSave} />
+            <SaveStatus changes={p.changes} save={p.save} lastSave={p.lastSave} prive={p.prive} />
+            <SaveButton changes={p.changes} save={p.save} canEdit={p.canEdit} onSave={p.onSave} prive={p.prive} />
           </>
         )}
         <Menu email={p.email} siteUrl={p.siteUrl} hasGlobal={hasGlobal} canCancel={canCancel}
-          onGlobal={() => p.onPage(GLOBAL_PAGE)} onHistory={p.onHistory} onLogout={p.onLogout} onCancel={p.onCancel} />
+          onGlobal={() => p.onPage(GLOBAL_PAGE)} onHistory={p.onHistory} onLogout={p.onLogout} onCancel={p.onCancel} onSites={p.onSites} />
       </div>
     </header>
   )
@@ -146,10 +152,11 @@ type MenuProps = {
   onHistory: () => void
   onLogout: () => void
   onCancel: () => void
+  onSites?: () => void
 }
 
 // Bouton de divulgation (pas de role="menu") : Échap ferme et rend le focus au bouton.
-function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLogout, onCancel }: MenuProps) {
+function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLogout, onCancel, onSites }: MenuProps) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -179,6 +186,7 @@ function Menu({ email, siteUrl, hasGlobal, canCancel, onGlobal, onHistory, onLog
       </button>
       <ul id="menu-liste" className="menu__liste" hidden={!open}>
         <li className="menu__compte">Connecté avec<strong>{email}</strong></li>
+        {onSites && <li><button type="button" onClick={pick(onSites)}><Icone nom="retour" />Vos sites</button></li>}
         {hasGlobal && <li><button type="button" onClick={pick(onGlobal)}><Icone nom="infos" />{GLOBAL_LABEL}</button></li>}
         <li><button type="button" onClick={pick(onHistory)}><Icone nom="historique" />Versions enregistrées</button></li>
         {siteUrl && <li><a href={siteUrl} target="_blank" rel="noreferrer"><Icone nom="dehors" />Voir le site en ligne<span className="sr-only"> (nouvel onglet)</span></a></li>}

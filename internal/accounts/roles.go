@@ -174,3 +174,18 @@ func (s *Store) Activated(ctx context.Context) (n int, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM accounts WHERE public_key IS NOT NULL`).Scan(&n)
 	return n, err
 }
+
+// DeleteCreator efface un compte d'essai, sa connexion GitHub et ses sessions. Jamais un client ni un administrateur.
+func (s *Store) DeleteCreator(ctx context.Context, email string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM accounts WHERE email = ? AND role = 'createur'`, email)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return ErrNotFound
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE email = ?`, email); err != nil {
+		return err
+	}
+	return s.DeleteGitHub(ctx, email)
+}

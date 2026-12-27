@@ -226,6 +226,53 @@ func (s *Service) supprimerSite(w http.ResponseWriter, r *http.Request, c Cible)
 	repondre(w, http.StatusOK, map[string]string{"message": "Site supprimé."})
 }
 
+// supprimerCompte efface un compte d'essai et tout ce qu'il a créé. Les dépôts GitHub ne sont pas touchés.
+func (s *Service) supprimerCompte(w http.ResponseWriter, r *http.Request, acc accounts.Account) {
+	if acc.Role != accounts.RoleCreateur {
+		erreur(w, http.StatusConflict, "Un compte administrateur se supprime en ligne de commande.")
+		return
+	}
+	s.creation.Lock() // aucun site ne se crée pendant l'effacement
+	defer s.creation.Unlock()
+	sites, err := s.Comptes.SitesOf(r.Context(), acc.Email)
+	if err != nil {
+		echec(w, "suppression de compte", err)
+		return
+	}
+	infos, err := s.Comptes.List(r.Context())
+	if err != nil {
+		echec(w, "suppression de compte", err)
+		return
+	}
+	for _, site := range sites {
+		for _, i := range infos {
+			if i.SiteID == site.ID && i.Role == accounts.RoleClient && !i.Revoked {
+				erreur(w, http.StatusConflict, "L'administrateur a confié un de vos sites à quelqu'un : demandez-lui de le reprendre d'abord.")
+				return
+			}
+		}
+	}
+	for _, site := range sites {
+		if err := s.effacer(r.Context(), site.ID); err != nil {
+			echec(w, "suppression de compte", err)
+			return
+		}
+	}
+	if err := s.Comptes.DeleteCreator(r.Context(), acc.Email); err != nil {
+		echec(w, "suppression de compte", err)
+		return
+	}
+	repondre(w, http.StatusOK, map[string]string{"message": "Votre compte et vos sites sont effacés."})
+}
+
+func (s *Service) effacer(ctx context.Context, id string) error {
+	defer s.verrou(id)()
+	if err := s.Comptes.RemoveSite(ctx, id); err != nil {
+		return err
+	}
+	return errors.Join(os.RemoveAll(s.dossierSite(id)), os.RemoveAll(s.dossierVersions(id)))
+}
+
 func (s *Service) jeter(id string) error {
 	dest := filepath.Join(s.Dossier, "corbeille", id+"-"+s.now().UTC().Format("20060102T150405"))
 	if err := os.MkdirAll(dest, 0o750); err != nil {
@@ -454,7 +501,7 @@ func (s *Service) apercu(w http.ResponseWriter, r *http.Request) {
 	if contenu == nil {
 		contenu = blocs.Objet(s.fichier(c.Dir, path.Join("content", path.Clean("/"+p.File))))
 	}
-	html, err := blocs.RendreCorps(m, p, contenu, global, blocs.Options{Racine: "/", Image: func(img string) string {
+	html, err := blocs.RendreCorps(m, p, contenu, global, blocs.Options{Racine: "/", Apercu: true, Image: func(img string) string {
 		return "/api/" + img + "?site=" + c.ID
 	}})
 	if err != nil {

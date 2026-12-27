@@ -13,6 +13,7 @@ const DESSINS = {
   photo: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 17 5-5 4 4 2.5-2.5 5 4.5" /><circle cx="15.5" cy="9.5" r="1.5" /></>,
   pdf: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 12h6M9 15.5h6" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  fermer: <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />,
   coche: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   alerte: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></>,
   retour: <path d="m14.5 6-6 6 6 6" />,
@@ -29,12 +30,22 @@ const DESSINS = {
   infos: <><path d="M4 20V9l8-5 8 5v11z" /><path d="M9.5 20v-6h5v6" /></>,
   sortir: <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />,
   cle: <><circle cx="8" cy="15" r="4.5" /><path d="m11.2 11.8 8.3-8.3M16.5 6.5l2.5 2.5M14 9l2 2" /></>,
+  pages: <><path d="M8 3h8l4 4v11H8z" /><path d="M16 3v4h4M4 7v14h11" /></>,
+  dossier: <path d="M3 6.5a1 1 0 0 1 1-1h5l2 2.5h9a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />,
+  branche: <><circle cx="7" cy="5.5" r="2.2" /><circle cx="7" cy="18.5" r="2.2" /><circle cx="17" cy="8.5" r="2.2" /><path d="M7 7.7v8.6M17 10.7c0 3.6-6 2.6-9.4 5.8" /></>,
+  gens: <><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.3a3.5 3.5 0 0 1 0 6.4M18.5 14.6a6.5 6.5 0 0 1 3 5.4" /></>,
+  poubelle: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />,
+  copier: <><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="1.5" /><path d="M15.5 8.5V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9.500a1 1 0 0 0 1 1h3.500" /></>,
+  telecharger: <path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M4.500 19.500h15" />,
 } satisfies Record<string, ReactNode>
 
 export type NomIcone = keyof typeof DESSINS
 
 // Icônes proposées aux schémas par `x-icone` ; toute autre valeur retombe sur « etiquette ».
 const ICONES_DE_SECTION = new Set<string>(['vitrine', 'carte', 'midi', 'rouleau', 'tasse', 'horaires', 'panneau', 'etiquette'])
+
+// Blocs : toutes les icônes sont permises, les schémas viennent du panel.
+export const iconeDeBloc = (nom: unknown): NomIcone => (typeof nom === 'string' && nom in DESSINS ? (nom as NomIcone) : 'etiquette')
 
 export function iconeDeSection(nom: unknown): NomIcone {
   return typeof nom === 'string' && ICONES_DE_SECTION.has(nom) ? (nom as NomIcone) : 'etiquette'

@@ -314,6 +314,24 @@ func TestInscription(t *testing.T) {
 	anon.refuse(403, "POST", "/api/enrol/demande", map[string]string{"email": "tard@test.fr"})
 }
 
+func TestSupprimerSonCompte(t *testing.T) {
+	b := nouveauBanc(t, false)
+	admin, alice := b.admin(), b.inscrire("alice@test.fr")
+	alice.ok("PUT", "/api/github", map[string]string{"jeton": jetonTest})
+	id := alice.site("Chez Alice")
+	admin.refuse(409, "DELETE", "/api/moi", nil)
+	alice.ok("DELETE", "/api/moi", nil)
+	alice.refuse(401, "GET", "/api/moi", nil)
+	if _, _, err := b.app.accts.GitHub(t.Context(), "alice@test.fr"); err == nil {
+		t.Error("jeton GitHub gardé après la suppression du compte")
+	}
+	for _, d := range []string{"sites", "versions"} {
+		if _, err := os.Stat(filepath.Join(b.data, d, id)); !os.IsNotExist(err) {
+			t.Errorf("%s/%s encore là", d, id)
+		}
+	}
+}
+
 func TestInscriptionsLimiteesParJour(t *testing.T) {
 	b := nouveauBanc(t, false)
 	anon, limite := &client{b: b}, 0

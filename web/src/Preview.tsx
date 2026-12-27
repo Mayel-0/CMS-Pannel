@@ -46,7 +46,7 @@ export function SizeToggle({ mobile, onChange }: SizeProps) {
 }
 
 // Largeur et hauteur du cadre, suivies pendant le redimensionnement (absent de jsdom : aucune mise à l'échelle).
-function useSize(el: RefObject<HTMLElement | null>) {
+export function useSize(el: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ w: 0, h: 0 })
   useEffect(() => {
     if (!el.current || typeof ResizeObserver === 'undefined') return

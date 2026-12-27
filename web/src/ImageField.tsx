@@ -1,8 +1,11 @@
-import { useContext, useEffect, useId, useRef, useState } from 'react'
-import { uploadImage } from './api'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { uploadImage, urlImage } from './api'
 import { CsrfContext } from './csrf'
 import { Icone } from './icones'
 import type { Schema } from './schema'
+
+// Sites en blocs : une photo peut être retirée. Ailleurs, le site attend toujours une image.
+export const PhotoRetirable = createContext(false)
 
 const MAX_BYTES = 5 << 20 // même limite que le serveur (5 Mo)
 const TOO_BIG = "L'image est trop lourde (5 Mo maximum). Choisissez-en une plus légère."
@@ -17,8 +20,9 @@ export function ImageField({ label, path, schema, value, onChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const current = typeof value === 'string' ? value : ''
-  const stored = current.startsWith('uploads/') ? `/api/${current}` : null
+  const stored = current.startsWith('uploads/') ? urlImage(current) : null
   const src = preview ?? stored
+  const retirable = useContext(PhotoRetirable)
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
@@ -49,6 +53,7 @@ export function ImageField({ label, path, schema, value, onChange }: Props) {
           <button type="button" className="bouton-clair" aria-describedby={`${id}-libelle`} disabled={busy} onClick={() => input.current?.click()}>
             <Icone nom="photo" />{current ? 'Changer la photo' : 'Ajouter une photo'}
           </button>
+          {current && retirable && <button type="button" className="lien" onClick={() => { setPreview(null); onChange('') }}>Retirer</button>}
         </div>
       </div>
       <input ref={input} id={id} className="sr-only" tabIndex={-1} type="file" accept="image/jpeg,image/png" disabled={busy}

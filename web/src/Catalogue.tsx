@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { getPage, type ManifestPage, type PageData } from './api'
+import { getPage, urlImage, type ManifestPage, type PageData } from './api'
 import {
   appearsText, catalogueOf, move, newProduct, placeOf, productFields, usesOf,
   type Catalogue as Contenu, type Categorie, type OtherPage, type Produit, type Use,
@@ -102,7 +102,7 @@ function List({ cat, onOpen, onCategories, onChange }: ListProps) {
           <li key={i} className="produit">
             <button type="button" className="produit__ouvrir" onClick={() => onOpen(i)}>
               {p.photo?.startsWith('uploads/')
-                ? <img src={`/api/${p.photo}`} alt="" width="48" height="48" loading="lazy" />
+                ? <img src={urlImage(p.photo)} alt="" width="48" height="48" loading="lazy" />
                 : <span className="produit__vide"><Icone nom="etiquette" /></span>}
               <span className="produit__nom">{p.nom || 'Produit sans nom'}</span>
               <span className="produit__infos">

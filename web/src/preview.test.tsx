@@ -66,7 +66,7 @@ describe('aperçu en direct (pont panel → site)', () => {
   it('le champ actif est entouré sur le site, avec son libellé', async () => {
     const { post } = await ouvrir()
     await userEvent.click(await field('Haut de page', 'Titre'))
-    expect(post).toHaveBeenCalledWith({ type: 'cms:actif', chemin: 'accueil.hero.titre', libelle: 'Titre' }, SITE)
+    await waitFor(() => expect(post).toHaveBeenCalledWith({ type: 'cms:actif', chemin: 'accueil.hero.titre', libelle: 'Titre' }, SITE))
   })
 
   it('clic sur un texte du site : ouvre la section et met le focus dans le bon champ', async () => {

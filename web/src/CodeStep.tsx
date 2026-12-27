@@ -2,9 +2,9 @@ import { useId, useState, type FormEvent } from 'react'
 import { ApiError, verifyCode, type Session } from './api'
 import { Icone } from './icones'
 
-type Props = { pending: string; email: string; onDone: (s: Session) => void; onRestart: () => void }
+type Props = { pending: string; email: string; local?: boolean; onDone: (s: Session) => void; onRestart: () => void }
 
-export function CodeStep({ pending, email, onDone, onRestart }: Props) {
+export function CodeStep({ pending, email, local, onDone, onRestart }: Props) {
   const codeId = useId()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -29,8 +29,8 @@ export function CodeStep({ pending, email, onDone, onRestart }: Props) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <h1>Code reçu par email</h1>
-      <p className="etapes">Étape 2 sur 2 : un code à 6 chiffres vient d’arriver sur {email}. Il marche 10 minutes.</p>
+      <h1>{local ? 'Code affiché dans le terminal' : 'Code reçu par email'}</h1>
+      <p className="etapes">Étape 2 sur 2 : {local ? 'un code à 6 chiffres vient de s’afficher dans la fenêtre où le panel tourne.' : `un code à 6 chiffres vient d’arriver sur ${email}.`} Il marche 10 minutes.</p>
       <div className="champ">
         <label htmlFor={codeId}>Code à 6 chiffres</label>
         <input

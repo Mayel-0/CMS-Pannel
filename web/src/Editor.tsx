@@ -1,9 +1,15 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { getHistory, getSite, type PageData, type Site } from './api'
+import { ApercuBlocs } from './ApercuBlocs'
+import { getHistory, getSite, type Modele, type PageData, type Site } from './api'
+import { BlocEditor } from './BlocEditor'
+import { estEnBlocs } from './blocs'
+import { PagesDuSite } from './champs'
 import { CsrfContext } from './csrf'
 import { EditorHeader, GLOBAL_LABEL, GLOBAL_PAGE, SaveButton, SaveStatus, UndoRedo } from './EditorHeader'
 import { Fields, FormField, MoreSettings, PageValues, SectionIcon } from './FormField'
+import { GestionPages } from './GestionPages'
 import { History } from './History'
+import { PhotoRetirable } from './ImageField'
 import { Icone, iconeDeSection } from './icones'
 import { Preview, SizeToggle, type Active } from './Preview'
 import { UnsavedContext } from './unsaved'
@@ -12,10 +18,11 @@ import { messageOf, usePage, type Load, type SaveState } from './usePage'
 import { Catalogue } from './Catalogue'
 import { isCatalogue } from './produits'
 
-type Props = { csrf: string; email?: string; onLogout?: () => void }
+type Props = { csrf: string; email?: string; onLogout?: () => void; modeles?: Modele[]; onSites?: () => void }
 type View = 'edit' | 'history'
 type Pane = 'modifier' | 'apercu'
 
+const AUCUNE_PAGE: Site['pages'] = []
 const NARROW = '(max-width: 899px)'
 const TOAST_MS = 4000 // le toast « C'est en ligne » reste 4 s
 
@@ -68,7 +75,7 @@ function useLastSaves(save: SaveState, current: string | null) {
   return current ? last[current] : undefined
 }
 
-export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) {
+export function Editor({ csrf, email = '', onLogout = () => undefined, modeles = [], onSites }: Props) {
   const [site, setSite] = useState<Load<Site>>({ state: 'loading' })
   const [current, setCurrent] = useState<string | null>(null)
   const [view, setView] = useState<View>('edit')
@@ -83,10 +90,12 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
   const [active, setActive] = useState<Active>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [section, setSection] = useState<string | null>(null)
+  const [gererPages, setGererPages] = useState(false)
+  const [survolBloc, setSurvolBloc] = useState<number | null>(null)
   const [pending, setPending] = useState<string | null>(null) // champ à ouvrir après le rendu (clic sur le site)
 
   // Le repère et la section ouverte repartent de zéro à chaque page.
-  useEffect(() => { setActive(null); setHover(null); setSection(null) }, [current])
+  useEffect(() => { setActive(null); setHover(null); setSection(null); setSurvolBloc(null) }, [current])
 
   useEffect(() => {
     if (!pending) return
@@ -102,6 +111,14 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
       })
       .catch((e) => setSite({ state: 'error', message: messageOf(e) }))
   }, [])
+
+  // Après un changement de pages : relit la liste, et ouvre la page demandée (ou l'accueil si la page ouverte a disparu).
+  async function rechargerPages(ouvrir?: string) {
+    const data = await getSite()
+    setSite({ state: 'ok', data })
+    if (ouvrir) { setView('edit'); setCurrent(ouvrir) }
+    else if (!data.pages.some((p) => p.id === current)) setCurrent(data.pages[0]?.id ?? null)
+  }
 
   // Ctrl/Cmd + S enregistre la page ouverte au lieu d'enregistrer la page web.
   const submitRef = useRef(submit)
@@ -121,9 +138,12 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
   if (site.state === 'error') return <main className="attente"><p role="alert" className="erreur-champ">{site.message}</p></main>
 
   const pages = site.data.pages
+  const enBlocs = site.data.constructeur === true
+  const prive = enBlocs && !site.data.adresse
+  const gerePages = enBlocs && site.data.gerer === true
   const contact = site.data.contact
   const hasGlobal = pages.some((p) => p.id === GLOBAL_PAGE)
-  const home = pages.find((p) => p.id === 'accueil')?.url ?? pages.find((p) => p.url)?.url
+  const home = enBlocs ? site.data.adresse : pages.find((p) => p.id === 'accueil')?.url ?? pages.find((p) => p.url)?.url
   const editing = view === 'edit' && page.state === 'ok'
   const openPage = (id: string) => guard(() => { setView('edit'); setCurrent(id) })
   // Ouvrir une section fait défiler l'aperçu jusqu'à elle (chemin de section, sans étiquette).
@@ -141,6 +161,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
         <EditorHeader
           pages={pages} current={view === 'edit' ? current : null} email={email} changes={changes} save={save} lastSave={lastSave}
           siteName={site.data.name}
+          prive={prive} onSites={onSites} onPages={gerePages ? () => guard(() => { discard(); setGererPages(true) }) : undefined}
           canEdit={editing} narrow={narrow} siteUrl={home} {...history}
           onPage={openPage} onSave={() => void submit()} onCancel={() => guard(discard)}
           onHistory={() => guard(() => setView('history'))} onLogout={onLogout}
@@ -148,7 +169,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
           {size}
         </EditorHeader>
         {view === 'history' ? (
-          <div className="corps corps--plein"><History /></div>
+          <div className="corps corps--plein"><History onRestored={() => { discard(); void rechargerPages() }} /></div>
         ) : (
           <>
             <div className="corps" data-vue={pane}>
@@ -157,7 +178,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
                   <div className="alerte" role="alert">
                     <Icone nom="alerte" />
                     <div>
-                      <strong>Pas encore en ligne</strong>
+                      <strong>{prive ? 'Pas encore enregistré' : 'Pas encore en ligne'}</strong>
                       <p>Vos modifications sont toujours là, rien n’est perdu.</p>
                       <p>{save.text}</p>
                       <div className="alerte__actions">
@@ -167,15 +188,24 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
                     </div>
                   </div>
                 )}
+                <PagesDuSite.Provider value={enBlocs ? pages : AUCUNE_PAGE}><PhotoRetirable.Provider value={enBlocs}>
                 {current === null ? <EmptyPage contact={contact} />
                   : page.state === 'loading' ? <Skeleton />
                   : page.state === 'error' ? <p role="alert" className="erreur-champ panneau__dedans">{page.message}</p>
                   : catalogue ? <Catalogue data={page.data} content={content} pages={pages} view={section} onView={setSection} onChange={update} />
+                  : estEnBlocs(page.data.schema) ? <BlocEditor data={page.data} label={pageLabel} content={content} view={section} onView={setSection} onChange={update} onSurvol={setSurvolBloc}
+                      onPages={gerePages ? () => guard(() => { discard(); setGererPages(true) }) : undefined} />
                   : <PageForm data={page.data} label={pageLabel} content={content} section={section} onSection={openSection}
-                      onChange={update} onActive={setActive} onHover={setHover} contact={contact}
+                      onChange={update} onActive={setActive} onHover={setHover} contact={contact} interne={enBlocs}
                       onGlobal={hasGlobal && current !== GLOBAL_PAGE ? () => openPage(GLOBAL_PAGE) : undefined} />}
+                </PhotoRetirable.Provider></PagesDuSite.Provider>
               </aside>
-              {page.state === 'ok' && current && (
+              {page.state === 'ok' && current && enBlocs && page.data.id === current && (
+                <ApercuBlocs key={current} pageId={current} label={pageLabel} content={content} mobile={mobile} survol={survolBloc} tools={narrow ? size : undefined}
+                  actif={section?.startsWith('blocs.') ? Number(section.split('.')[1]) : null}
+                  onPick={(i) => { if (current === GLOBAL_PAGE) return; setPane('modifier'); setSection(`blocs.${i}`) }} />
+              )}
+              {page.state === 'ok' && current && !enBlocs && (
                 <Preview
                   url={page.data.url} label={pageLabel} mobile={mobile} pageId={current} shown={pane === 'apercu'}
                   content={content} active={active} hover={hover} onPick={pick} tools={narrow ? size : undefined}
@@ -185,7 +215,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
             {narrow && (
               <div className="pied">
                 <div className="pied__etat">
-                  <SaveStatus changes={changes} save={save} lastSave={lastSave} />
+                  <SaveStatus changes={changes} save={save} lastSave={lastSave} prive={prive} />
                   <UndoRedo {...history} />
                 </div>
                 <div className="pied__actions">
@@ -193,7 +223,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
                     <button type="button" aria-pressed={pane === 'modifier'} onClick={() => setPane('modifier')}>Modifier</button>
                     <button type="button" aria-pressed={pane === 'apercu'} onClick={() => setPane('apercu')}>Aperçu</button>
                   </div>
-                  <SaveButton changes={changes} save={save} canEdit={editing} onSave={() => void submit()} />
+                  <SaveButton changes={changes} save={save} canEdit={editing} onSave={() => void submit()} prive={prive} />
                 </div>
               </div>
             )}
@@ -202,9 +232,12 @@ export function Editor({ csrf, email = '', onLogout = () => undefined }: Props) 
         {toast && (
           <div className="toast" role="status">
             <span className="toast__tampon"><Icone nom="coche" /></span>
-            <div><strong>C’est en ligne</strong><p>Vos clients voient déjà la nouvelle version de « {pageLabel} ».</p></div>
+            {prive
+              ? <div><strong>C’est enregistré</strong><p>Vous pourrez revenir à cette version de « {pageLabel} » à tout moment.</p></div>
+              : <div><strong>C’est en ligne</strong><p>Vos clients voient déjà la nouvelle version de « {pageLabel} ».</p></div>}
           </div>
         )}
+        {gererPages && <GestionPages pages={pages} modeles={modeles} csrf={csrf} onFermer={() => setGererPages(false)} onChange={rechargerPages} />}
       </div>
     </CsrfContext.Provider>
   )
@@ -268,10 +301,11 @@ type FormProps = {
   onHover: (path: string | null) => void
   onGlobal?: () => void
   contact?: string
+  interne?: boolean // site en blocs : son adresse est donnée dans le menu
 }
 
 // Une page = la liste de ses parties (propriétés de 1er niveau du schéma) ; un clic ouvre les réglages d'une partie.
-function PageForm({ data, label, content, section, onSection, onChange, onActive, onHover, onGlobal, contact }: FormProps) {
+function PageForm({ data, label, content, section, onSection, onChange, onActive, onHover, onGlobal, contact, interne }: FormProps) {
   const values = (content ?? {}) as Record<string, unknown>
   const sections = kindOf(data.schema) === 'object' ? sectionsOf(data.schema) : []
   const open = findSection(sections, section)
@@ -319,7 +353,7 @@ function PageForm({ data, label, content, section, onSection, onChange, onActive
         <div className="panneau__dedans">
           <div className="panneau__tete">
             <h1>{label}</h1>
-            {data.url && (
+            {data.url && !interne && (
               <a className="lien" href={data.url} target="_blank" rel="noreferrer">
                 Voir cette page en ligne<Icone nom="dehors" /><span className="sr-only"> (nouvel onglet)</span>
               </a>

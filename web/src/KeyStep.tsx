@@ -12,9 +12,9 @@ function readText(file: File): Promise<string> {
   })
 }
 
-type Props = { onDone: (email: string, pending: string) => void; onFirstLogin: () => void }
+type Props = { onDone: (email: string, pending: string) => void; onFirstLogin: () => void; onInscription?: () => void }
 
-export function KeyStep({ onDone, onFirstLogin }: Props) {
+export function KeyStep({ onDone, onFirstLogin, onInscription }: Props) {
   const emailId = useId()
   const fileId = useId()
   const [email, setEmail] = useState('')
@@ -67,6 +67,12 @@ export function KeyStep({ onDone, onFirstLogin }: Props) {
       {error && <p role="alert" className="erreur-champ"><Icone nom="alerte" />{error}</p>}
       <button type="submit" className="enregistrer bouton-large" disabled={busy || !email}>{busy ? 'Vérification…' : 'Continuer'}</button>
       <button type="button" className="retour" onClick={onFirstLogin}>Première connexion ?</button>
+      {onInscription && (
+        <div className="essai">
+          <p>Vous voulez essayer le panel et créer votre site ?</p>
+          <button type="button" className="bouton-clair" onClick={onInscription}>Créer un compte</button>
+        </div>
+      )}
     </form>
   )
 }
