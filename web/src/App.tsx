@@ -140,7 +140,7 @@ export function App() {
             email={step.email}
             local={options.local}
             pending={step.pending}
-            onDone={setSession}
+            onDone={(s) => { setStep({ name: 'key' }); setSession(s) }}
             onRestart={() => setStep({ name: 'key' })}
           />
         )}

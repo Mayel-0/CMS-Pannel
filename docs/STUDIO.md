@@ -1,4 +1,4 @@
-# Studio : comptes, sites, GitHub, versions (v1.5)
+# Studio : comptes, sites, GitHub, versions (v1.6)
 
 ## Qui voit quoi
 
@@ -14,6 +14,22 @@
 Tout passe par une seule fonction, `studio.Acces` (`internal/studio/studio.go`). Le rôle est relu dans la base à chaque requête. Un site interdit répond comme un site qui n'existe pas.
 
 Relier un vrai client : « Comptes », son email, son site. Le code d'activation s'affiche une fois ; le client le saisit sur « Première connexion » et sa clé est créée chez lui. Il ne peut pas changer de site.
+
+## Gérer les comptes (écran « Comptes », administrateur)
+
+| Besoin | Où |
+|---|---|
+| Nouveau compte, client ou créateur | « Créer un compte », avec le code affiché et, au choix, envoyé par email |
+| Clé perdue ou volée, accès à rouvrir | Gérer, « Donner une nouvelle clé » : l'ancienne clé et les sessions tombent aussitôt, un code valable 72 h s'affiche une fois |
+| Changer le rôle ou le site d'un client | Gérer, « Rôle et site » |
+| Fermer toutes ses sessions sans changer la clé | Gérer, « Déconnecter partout » |
+| Couper ou supprimer un compte | Gérer. Les sites d'un créateur supprimé vont dans la corbeille du serveur |
+| Ouvrir ou fermer les inscriptions | « Inscriptions », sans redémarrage. Ce choix passe avant `CMS_SIGNUP` |
+| Savoir qui a fait quoi | « Dernières actions sur les comptes » |
+
+Chaque action sensible demande un code reçu depuis moins de 15 minutes. Un compte administrateur ne se modifie pas depuis cet écran : ligne de commande seulement.
+
+**Changer sa propre clé** : « Changer ma clé », pour tout le monde (dans « Menu » pour un client). La nouvelle clé est créée dans le navigateur et doit être téléchargée avant de remplacer l'ancienne.
 
 **Limites d'un compte créateur en ligne** : 2 sites, 25 Mo de photos et 1 Mo de textes par site, 30 versions, 100 sites en tout, 40 inscriptions par jour. Elles sont dans `LimitesCreateur` et `signupPerDay`. Pas de limite en local pour le propriétaire.
 
@@ -50,7 +66,7 @@ Un site créé ici se reprend dans du code React plus tard : ce sont les mêmes 
 
 | Variable | Rôle |
 |---|---|
-| `CMS_SIGNUP=1` | ouvre l'inscription. Absent ou autre valeur : fermée |
+| `CMS_SIGNUP=1` | ouvre l'inscription au départ. Absent ou autre valeur : fermée. Le choix fait dans « Comptes » passe avant |
 | `CMS_URL` | adresse du panel, pour le lien dans l'email d'activation |
 | `CMS_GITHUB_CLIENT_ID` | active le bouton « Se connecter avec GitHub » |
 | `CMS_GIT_TOKEN`, `CMS_ALERT_TO`, `CMS_SMTP_*` | inchangés (sites suivis, emails) |

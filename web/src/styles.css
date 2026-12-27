@@ -84,12 +84,12 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .attente { padding: var(--e-7) var(--e-5); }
 
 /* ---------- Marque ---------- */
-.marque { display: inline-flex; align-items: baseline; font: 760 1.5rem/1 var(--f-titre); font-stretch: 88%; letter-spacing: -.01em; color: #fff; }
-.marque__e { position: relative; }
-/* L'accent du « é » est une languette de mètre ruban, posée en biais. */
-.marque__e::after { content: ""; position: absolute; left: .2em; top: -.2em; width: .34em; height: .16em; background: var(--metre); transform: skewX(-24deg) rotate(-14deg); border-radius: 1px; }
+.marque { display: inline-flex; color: #fff; }
+.logo { display: block; height: 1.75rem; width: auto; }
+.logo__languette { fill: var(--metre); }
+.logo__trait { stroke: var(--etabli); }
 .marque-tuile { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: var(--etabli-2); box-shadow: inset 0 0 0 1px var(--etabli-trait); }
-.marque-tuile .marque { font-size: 1.375rem; }
+.marque-tuile .logo { height: 26px; }
 
 /* ---------- En-tête : le plan de travail, percé comme un panneau d'atelier ---------- */
 .app { container: app / inline-size; height: 100vh; display: flex; flex-direction: column; }
@@ -359,7 +359,7 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
   display: flex; flex-direction: column; justify-content: space-between; gap: var(--e-6); padding: var(--e-6) var(--e-7); color: #fff;
   background: var(--etabli) radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .08) 1.3px, transparent 1.7px); background-size: 18px 18px;
 }
-.connexion__etabli .marque { font-size: 2rem; }
+.connexion__etabli .logo { height: 2.75rem; }
 .connexion__phrase { margin: 0; max-width: 18ch; font: 700 2.25rem/1.1 var(--f-titre); font-stretch: 90%; letter-spacing: -.015em; }
 .connexion__sous { margin: var(--e-4) 0 0; color: var(--etabli-texte); max-width: 34ch; }
 .connexion__etabli svg.illu { width: 220px; height: 170px; color: var(--etabli-texte); }
@@ -509,7 +509,7 @@ label.check input { width: 20px; height: 20px; accent-color: var(--etabli); }
 .code-activation { background: var(--metre-voile); border-color: var(--metre-fonce); }
 .code-activation p { margin: 0 0 var(--e-3); }
 .code-activation__code { font-size: var(--t-3); overflow-wrap: anywhere; }
-.tableau { overflow-x: auto; border: 1px solid var(--filet); border-radius: var(--r-etiquette); background: var(--papier); }
+.tableau { position: relative; overflow-x: auto; border: 1px solid var(--filet); border-radius: var(--r-etiquette); background: var(--papier); }
 .tableau table { width: 100%; border-collapse: collapse; font-size: var(--t-1); }
 .tableau th, .tableau td { padding: var(--e-3) var(--e-4); text-align: left; border-bottom: 1px solid var(--filet); vertical-align: top; }
 .tableau tr:last-child td { border-bottom: 0; }
@@ -589,6 +589,7 @@ a.bouton-clair { text-decoration: none; }
 .comptes__ajout { grid-template-columns: 1fr 1fr 1fr; }
 .comptes__ajout .bouton-plein { justify-self: start; }
 .comptes__ajout .check { grid-column: 1 / -1; min-height: 0; }
+.studio .reglages-site__message:empty { display: none; }
 .comptes__regler { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--e-3); width: 100%; }
 .comptes__regler .champ { flex: 1 1 12rem; }
 .code-activation .champ__aide { margin: var(--e-4) 0 0; }
@@ -605,4 +606,9 @@ a.bouton-clair { text-decoration: none; }
 @media (max-width: 899px) {
   .comptes__ajout { grid-template-columns: minmax(0, 1fr); }
   .journal li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .tableau .large { display: none; } /* repris dans « Gérer » */
+}
+@media (max-width: 479px) {
+  .logo { height: 1.5rem; }
+  .entete__compte + .bouton-sombre--cadre + .bouton-sombre span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* « Se déconnecter » reste lu à voix haute */
 }

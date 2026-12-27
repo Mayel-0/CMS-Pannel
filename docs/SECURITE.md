@@ -20,6 +20,7 @@ sudo chown panel:panel /var/lib/panel/accounts.db && sudo chmod 600 /var/lib/pan
 - Le service systemd tourne avec `User=panel`, `NoNewPrivileges=true`, `ProtectSystem=strict` et `ReadWritePaths=` limité à `content/`, `uploads/` et au dossier de la base.
 
 ## Rotation et réémission de jeton
+- **Depuis le panel (v1.6)** : « Comptes », Gérer, « Donner une nouvelle clé ». Même effet que la commande ci-dessous, qui reste le secours, et le seul moyen pour un compte administrateur sans clé.
 - Clé client perdue ou compromise, ou compte révoqué : `panel account reissue -email client@exemple.fr` (même `-db` que le panel).
   - L'ancienne clé publique est effacée, le compte est rouvert et lié au **même site** (aucun changement de site possible).
   - Toutes les sessions et tous les codes en cours du compte sont invalidés immédiatement (le panel contrôle la « génération » du compte à chaque requête, y compris pour un panel déjà démarré).
@@ -54,11 +55,30 @@ Les sessions sont dans la base : celles de la sauvegarde encore valides (moins d
 
 ## Studio et inscription (v1.5)
 - **Accès** : une seule règle, `studio.Acces`, testée dans `cmd/panel/studio_test.go` (créateur contre créateur, contre vrai client, contre administrateur ; client contre tous).
-- **Inscription** : sous `/api/enrol/`, donc limitée par Nginx comme la connexion. Une adresse = un email par 10 min, 40 par jour pour tout le panel. Réponse identique que l'adresse existe ou non. Fermer : `CMS_SIGNUP=0`, puis redémarrer.
+- **Inscription** : sous `/api/enrol/`, donc limitée par Nginx comme la connexion. Une adresse = un email par 10 min, 40 par jour pour tout le panel. Réponse et temps de réponse identiques que l'adresse existe ou non. Fermer : « Comptes », « Inscriptions ».
 - **Jetons GitHub** : chiffrés avec `coffre.key` (600, propriétaire `cms`), clé à sauvegarder **à part** de `accounts.db`. Clé perdue : les jetons sont illisibles, il suffit de les recoller.
 - **Contenu venu d'ailleurs** (.zip, dépôt) : seulement `content/**.json` et photos JPEG/PNG, tailles bornées après décompression, schémas sans référence extérieure (ni fichier du serveur, ni réseau).
 - **HTML des sites créés** : tout est échappé, liens limités à http(s), email et téléphone, aucun script. L'aperçu est un cadre sans script ; les pages publiques (`/s/…`) ont leur propre politique (`default-src 'none'`, `sandbox`).
 - **Effacement** : un créateur peut supprimer son compte et ses sites. L'administrateur voit les sites des créateurs, et l'écran d'inscription le dit.
+
+## Actions sensibles (v1.6)
+- Créer un compte, donner une clé, changer un rôle, couper, supprimer, ouvrir les inscriptions, changer sa clé : une session ne suffit pas, il faut un code à 6 chiffres saisi depuis moins de 15 min. Un poste laissé ouvert ou un cookie volé ne permet donc pas de prendre les comptes.
+- Changer sa clé demande en plus la signature de l'ancienne. La clé privée ne quitte jamais le navigateur.
+- Rôle administrateur : jamais donné ni retiré par le panel.
+- Chaque action est notée (date, auteur, action, compte) dans `accounts.db`, en `600`.
+
+## Audit du 27/12/2026 (méthode de Max, copie locale, rien sur le serveur en ligne)
+37 attaques rejouées après correction, aucune ne passe : accès croisés, élévation de rôle, champs en trop, CSRF, rejeu de code, force brute, chemins, archives piégées, SSRF, XSS, injection dans les emails, DNS rebinding. Cinq défauts trouvés et corrigés. Quatre viennent de la v1.5 (ouverture aux créateurs) ; celui des photos existait déjà en v1.4.1, pour un client connecté :
+
+| Défaut | Gravité | Correction |
+|---|---|---|
+| Schéma JSON à développement exponentiel : un créateur bloquait un cœur du serveur | haute | coût maximal calculé avant d'accepter un schéma (`internal/api/cout.go`) |
+| Schéma récursif sans fin | haute | idem |
+| Expression régulière très lente dans un schéma | haute | idem, motifs bornés |
+| 12 grandes photos en même temps : environ 800 Mo de mémoire | moyenne | une image décodée à la fois |
+| Le temps de réponse de l'inscription révélait les adresses connues | faible | traitement en arrière-plan, délai aléatoire |
+
+Non couvert : le serveur réel (Nginx, pare-feu, TLS) et le vrai GitHub.
 
 ## Serveur
 Voir `docs/nginx-panel.conf.example` (domaine `edit.mael-llado.com`) :

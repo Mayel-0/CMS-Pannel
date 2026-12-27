@@ -85,11 +85,11 @@ export function Comptes({ moi, csrf, onRetour, onChange }: Props) {
       </div>
       <div className="tableau" role="region" aria-label="Tous les comptes" tabIndex={0}>
         <table>
-          <thead><tr><th scope="col">Email</th><th scope="col">Rôle</th><th scope="col">Site</th><th scope="col">État</th><th scope="col">Dernière connexion</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">Email</th><th scope="col" className="large">Rôle</th><th scope="col" className="large">Site</th><th scope="col">État</th><th scope="col" className="large">Dernière connexion</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {vus.map((c) => (
               <tr key={c.email}>
-                <td>{c.email}</td><td>{ROLES[c.role]}</td><td>{nomDe(c.site)}</td><td>{etat(c)}</td><td>{c.connexion ? heure(c.connexion) : ''}</td>
+                <td>{c.email}</td><td className="large">{ROLES[c.role]}</td><td className="large">{nomDe(c.site)}</td><td>{etat(c)}</td><td className="large">{c.connexion ? heure(c.connexion) : ''}</td>
                 <td>{c.role !== 'admin' && <button type="button" className="bouton-clair" onClick={() => setOuvert(c.email)}>Gérer<span className="sr-only"> {c.email}</span></button>}</td>
               </tr>
             ))}
@@ -179,7 +179,7 @@ function GererCompte({ compte, sites, nomSite, onFermer, onCode, onRegler, onAct
   return (
     <Dialogue titre={compte.email} onFermer={onFermer} large>
       <div className="reglages-site">
-        <p>{ROLES[compte.role]}{nomSite && `, sur « ${nomSite} »`}. {etat(compte)}. Créé le {jour(compte.cree)}.</p>
+        <p>{ROLES[compte.role]}{nomSite && `, sur « ${nomSite} »`}. {etat(compte)}. Créé le {jour(compte.cree)}{compte.connexion && `, dernière connexion le ${heure(compte.connexion)}`}.</p>
         <section>
           <h3>Clé de connexion</h3>
           <p className="champ__aide">Clé perdue, volée, ou accès à rouvrir.</p>

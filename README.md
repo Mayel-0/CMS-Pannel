@@ -1,3 +1,5 @@
+<img src="design/logo/symbole.svg" alt="" width="72">
+
 # Établi (CMS-Pannel)
 
 Un CMS léger, sans base de données de contenu : on crée un site bloc par bloc, ou on modifie le contenu d'un site React existant. Les textes sont des fichiers JSON, versionnés dans un dossier ou dans un dépôt GitHub.
@@ -23,6 +25,7 @@ Ouvrez http://localhost:8080 et cliquez sur « Créer un compte ». Les codes s'
 - **Reprendre un site existant** depuis un dépôt ou une archive `.zip`, s'il suit la [méthode JSON](docs/METHODO-SITE-DYNAMIQUE.md).
 - **Repartir avec** : l'export contient les pages HTML prêtes à héberger et tout le contenu.
 - **Confier un site à un client** : il modifie ses textes et ses photos, sans voir GitHub ni pouvoir casser la structure.
+- **Gérer les comptes depuis le panel** : créer, redonner une clé, changer de site, déconnecter, couper, fermer les inscriptions. Chaque action sensible redemande un code.
 
 ## Comment c'est fait
 
@@ -57,6 +60,7 @@ Les formulaires de l'éditeur sont générés depuis les schémas JSON : ajouter
 | Rôles, modes d'enregistrement, GitHub, versions, réglages du serveur | [`docs/STUDIO.md`](docs/STUDIO.md) |
 | Rendre un site React dynamique (JSON, schémas, Nginx), ajouter un bloc | [`docs/METHODO-SITE-DYNAMIQUE.md`](docs/METHODO-SITE-DYNAMIQUE.md) |
 | Sécurité : ce qui est protégé, et comment | [`docs/SECURITE.md`](docs/SECURITE.md), [`docs/REVUE-SECURITE.md`](docs/REVUE-SECURITE.md) |
+| Logo, favicon, règles d'usage | [`design/logo/LISEZ-MOI.md`](design/logo/LISEZ-MOI.md) |
 | Décisions prises et pourquoi | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 | Restaurer le site d'un client suivi | [`docs/RESTAURATION.md`](docs/RESTAURATION.md) |
 

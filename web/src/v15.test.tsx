@@ -54,7 +54,7 @@ describe('qui arrive où', () => {
   it('créateur : ses sites, puis l’éditeur du site choisi ; pas de « Comptes »', async () => {
     serveur({ ...editeur, '/api/moi': { email: 'a@test.fr', role: 'createur', sites: [site], modeles: [], limites: { sites: 2 }, github: { login: '', appareil: false } } })
     render(<App />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Modifier Démo' }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Modifier\s*Démo$/ }))
     expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Comptes' })).toBeNull()
     expect(appels.filter((a) => /api\/(site|pages|history|apercu)/.test(a.url)).every((a) => a.url.endsWith('?site=demo-1'))).toBe(true)
@@ -107,12 +107,12 @@ describe('blocs', () => {
   it('ajouter, remplir, déplacer, dupliquer et retirer', async () => {
     render(<Banc />)
     await userEvent.click(screen.getByRole('button', { name: 'Ajouter un bloc' }))
-    await userEvent.click(screen.getByRole('button', { name: /^Texte Un ou/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Texte\s*Un ou/ }))
     await userEvent.type(screen.getByLabelText('Texte', { selector: 'textarea' }), 'Coucou')
     await userEvent.click(screen.getByRole('button', { name: /Tous les blocs/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Monter « Texte »' }))
     expect(contenu().map((b) => [b.type, b.texte])).toEqual([['texte', 'Coucou'], ['titre', 'Bonjour']])
-    await userEvent.click(screen.getByRole('button', { name: /^Titre Bonjour/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Titre\s*Bonjour/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Dupliquer' }))
     expect(new Set(contenu().map((b) => b.id)).size).toBe(3)
     await userEvent.click(screen.getByRole('button', { name: 'Retirer ce bloc' }))

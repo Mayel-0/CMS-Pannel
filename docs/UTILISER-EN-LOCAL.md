@@ -70,5 +70,6 @@ Réglages du site, « Télécharger le site » : l'archive contient `index.html`
 | « address already in use » | un autre programme prend le port : `-port 9000` |
 | Page blanche | l'interface n'est pas construite : lancez `make local` et non `go run` |
 | « navigateur trop ancien » | Chrome 137, Firefox 129 ou Safari 17 au minimum |
+| Changer de clé | « Changer ma clé », sur « Vos sites » |
 | Clé perdue | `./bin/panel account reissue -db donnees-cms/accounts.db -email vous@exemple.fr` donne un nouveau code d'activation |
 | macOS refuse d'ouvrir le programme téléchargé | construisez-le vous-même avec `make local`, ou autorisez-le dans Réglages, Confidentialité et sécurité |

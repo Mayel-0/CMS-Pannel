@@ -27,6 +27,7 @@ var compressible = map[string]bool{".js": true, ".css": true, ".html": true, ".s
 // Handler sert l'interface ; les chemins inconnus renvoient index.html.
 // Les fichiers texte sont compressés une seule fois, au démarrage.
 func Handler() (http.Handler, error) {
+	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 	sub, err := fs.Sub(assets, "static")
 	if err != nil {
 		return nil, err

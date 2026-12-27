@@ -18,7 +18,10 @@
 | `GET /s/{site}/…` | public | site créé dans le panel, seulement s'il est mis en ligne par l'administrateur |
 | `GET /api/moi`, `POST /api/apercu` | session | rôle et sites du compte ; aperçu d'un brouillon, rien n'est écrit |
 | `/api/sites…`, `POST/PATCH/DELETE /api/pages…`, `POST /api/versions/{v}/restaurer`, `/api/github…`, `DELETE /api/moi` | session créateur ou administrateur (+ CSRF) | studio, sur ses propres sites |
-| `/api/comptes…` | session administrateur (+ CSRF) | créer un client, nouveau code, couper un accès |
+| `POST /api/login/confirmer`, `…/confirmer/code` | session (+ CSRF), limité | nouveau code avant une action sensible, valable 15 min dans cette session |
+| `POST /api/moi/cle` | session (+ CSRF), code récent, signature de l'ancienne clé | changer sa propre clé |
+| `GET /api/comptes` | session administrateur | comptes, dernières actions, état des inscriptions |
+| `POST /api/comptes`, `/api/comptes/{code,couper,deconnecter,regler,supprimer}`, `PATCH /api/reglages` | session administrateur (+ CSRF), code récent | gérer les comptes ; refusé sur un compte administrateur |
 | `GET /healthz` | public | état |
 | CLI `panel account create\|revoke\|reissue\|role` | accès shell à la VM seulement | seule façon de donner le rôle administrateur |
 

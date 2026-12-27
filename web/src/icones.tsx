@@ -62,12 +62,4 @@ export function Icone({ nom, style, className = '' }: Props) {
   )
 }
 
-// Logo typographique : « établi », l'accent du é remplacé par une languette de mètre ruban (pseudo-élément CSS).
-export function Marque({ court = false }: { court?: boolean }) {
-  return (
-    <span className="marque" role="img" aria-label="Établi">
-      <span className="marque__e" aria-hidden="true">e</span>
-      {!court && <span aria-hidden="true">tabli</span>}
-    </span>
-  )
-}
+export { Marque } from './Logo'

@@ -43,6 +43,11 @@ Dernière mise à jour : 27 décembre 2026.
 - Le site affiche le brouillon via React (texte échappé) ; repère dessiné par le pont en CSSOM (`adoptedStyleSheets`), compatible avec la CSP stricte du site.
 - Un clic sur un texte d'une autre page (ex. téléphone de `global` vu depuis l'accueil) est ignoré dans cette v1.
 
+## Gestion des comptes et logo (v1.6, 2026-12-27)
+- **Tout gérer depuis le panel**, sauf le rôle administrateur : si le panel était pris, on ne pourrait pas s'y créer un second administrateur. À valider par Maël.
+- **Un code avant chaque action sensible** (15 min) plutôt qu'à chaque clic.
+- **Logo « Languette »** : l'accent du « é » est le bout d'un mètre ruban. Fichiers et règles : `design/logo/`. À valider par Maël.
+
 ## Panel ouvert et studio (v1.5, 2026-12-27)
 Demandé par Maël : créer des sites et des pages depuis le panel, avec ou sans GitHub, et pouvoir le montrer à des recruteurs.
 - **Trois rôles** : client (toujours créé et relié à son site par Maël), créateur (inscription libre), administrateur (ligne de commande seulement). Remplace « Comptes créés à la main, aucune inscription » pour les créateurs, pas pour les clients.

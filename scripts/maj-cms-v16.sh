@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Met en ligne le CMS v1.5 (panel seul) sur server-pro. À lancer UNE FOIS, avec sudo :
-#   sudo bash ~/cms/v15/maj-cms-v15.sh
+# Met en ligne le CMS v1.6 (panel seul, depuis la v1.4.1 ou la v1.5) sur server-pro. À lancer UNE FOIS, avec sudo :
+#   sudo bash ~/cms/v16/maj-cms-v16.sh
 # Ne touche ni au site Croustill' Pizza (contenu, produits, uploads, pré-rendu), ni à Nginx, ni à sites.yaml.
 # accounts.db : seulement de nouvelles colonnes et tables (l'ancien panel sait encore la lire), et ton compte passe administrateur.
-# Sauvegarde dans /root/maj-cms-v15-<date> ; retour arrière automatique au moindre échec.
+# Sauvegarde dans /root/maj-cms-v16-<date> ; retour arrière automatique au moindre échec.
 set -euo pipefail
 
 ADMIN=${ADMIN:-llado.mael.33@gmail.com}      # compte qui devient administrateur (il existe déjà)
@@ -18,7 +18,7 @@ DB=$BASE/accounts.db
 ENV_FILE=/etc/cms-panel.env
 BIN=/usr/local/bin/cms-panel
 SERVED=/var/www/crousty-pizza
-B=/root/maj-cms-v15-$(date +%Y%m%d-%H%M%S)
+B=/root/maj-cms-v16-$(date +%Y%m%d-%H%M%S)
 
 [ "$(id -u)" = 0 ] || { echo "À lancer avec sudo"; exit 1; }
 for f in panel.new panel.new.sha256 interface.txt; do [ -s "$D/$f" ] || { echo "Fichier manquant : $D/$f"; exit 1; }; done
@@ -83,5 +83,5 @@ if journalctl -u cms-panel --since "-60s" --no-pager | grep -qi -E 'panic|fatal'
 trap - ERR
 echo "OK. Sauvegarde : $B"
 echo "Recharge $URL en vidant le cache (Cmd+Maj+R). Tu arrives sur « Vos sites » : Croustill' Pizza y est."
-echo "Fermer les inscriptions : CMS_SIGNUP=0 dans $ENV_FILE, puis sudo systemctl restart cms-panel"
+echo "Comptes, clés et inscriptions : tout se règle dans le panel, écran « Comptes »."
 echo "Retour arrière manuel : sudo systemctl stop cms-panel; sudo cp -a $B/cms-panel $BIN; sudo cp -a $B/cms-panel.env $ENV_FILE; sudo systemctl start cms-panel"

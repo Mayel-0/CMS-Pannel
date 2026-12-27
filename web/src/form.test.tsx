@@ -129,7 +129,7 @@ describe('Editor', () => {
     render(<Editor csrf="tok" />)
     expect(await screen.findByRole('button', { name: 'Bandeau' })).toBeInTheDocument()
     expect(screen.getAllByRole('option', { name: 'Accueil' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Voir cette page en ligne (nouvel onglet)' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: /^Voir cette page en ligne\s*\(nouvel onglet\)$/ })).toHaveAttribute('href', '/')
     expect(screen.getByText(/Aperçu indisponible/)).toBeInTheDocument() // adresse relative : pas de cadre
     expect(await field('Bandeau', 'Titre d’accueil')).toHaveValue('Bonjour')
     await waitFor(() => expect(screen.queryByText('Chargement…')).toBeNull())
