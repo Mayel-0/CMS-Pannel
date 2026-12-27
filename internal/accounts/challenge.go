@@ -8,7 +8,8 @@ import (
 )
 
 const (
-	challengeTTL = 2 * time.Minute
+	challengeTTL  = 2 * time.Minute
+	maxChallenges = 20_000 // défis en cours, tous visiteurs confondus
 	// loginContext lie la signature à cet usage : une signature faite pour
 	// autre chose ne peut pas servir de connexion.
 	loginContext = "cms-panel-login-v1\n"
@@ -45,6 +46,12 @@ func (c *challenges) issue(email string) (string, error) {
 		if now.After(v.expires) {
 			delete(c.items, k)
 		}
+	}
+	for k := range c.items { // plein : un défi au hasard cède sa place, la mémoire ne grossit pas
+		if len(c.items) < maxChallenges {
+			break
+		}
+		delete(c.items, k)
 	}
 	c.items[nonce] = challenge{email: email, expires: now.Add(challengeTTL)}
 	return nonce, nil

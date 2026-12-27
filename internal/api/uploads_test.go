@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/Mayel-0/CMS-Pannel/internal/photo"
 )
 
 func testImage(w, h int) image.Image {
@@ -130,7 +132,7 @@ func TestUploadRejectsTooHeavy(t *testing.T) {
 func TestUploadRejectsHugeDimensions(t *testing.T) {
 	h, _ := setup(t)
 	var b bytes.Buffer
-	png.Encode(&b, image.NewGray(image.Rect(0, 0, maxPixels/2+1, 3)))
+	png.Encode(&b, image.NewGray(image.Rect(0, 0, photo.MaxPixels/2+1, 3)))
 	if rec := upload(h, "bomb.png", b.Bytes()); rec.Code != 413 {
 		t.Fatalf("code %d, corps %s", rec.Code, rec.Body)
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -54,14 +53,15 @@ func TestEnrolRejectsIncompleteBody(t *testing.T) {
 	}
 }
 
-func TestEnrolLimitsAttemptsPerAddress(t *testing.T) {
+// Un inconnu qui se trompe exprès ne doit pas empêcher la vraie personne d'activer son compte.
+func TestEnrolDesInconnusNeBloquentPas(t *testing.T) {
 	f := &fakeEnroller{err: errors.New("non")}
 	h := enrolServer(f)
-	var last *httptest.ResponseRecorder
-	for i := 0; i < maxEnrolFailures+1; i++ {
-		last = do(h, "POST", "/api/enrol", enrolBody, nil)
+	for range 20 {
+		do(h, "POST", "/api/enrol", enrolBody, nil)
 	}
-	if last.Code != http.StatusTooManyRequests {
-		t.Fatalf("code %d", last.Code)
+	f.err = nil
+	if rec := do(h, "POST", "/api/enrol", enrolBody, nil); rec.Code != http.StatusOK {
+		t.Fatalf("code %d", rec.Code)
 	}
 }

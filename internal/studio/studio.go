@@ -60,6 +60,8 @@ type Service struct {
 	Config
 	locks     sync.Map // identifiant de site -> *sync.Mutex
 	creation  sync.Mutex
+	tours     sync.Map      // email -> chan struct{} : une opération longue à la fois par compte
+	calculs   chan struct{} // aperçus, imports et exports en cours, tous comptes confondus
 	appareils appareils
 	// inscriptions borne les inscriptions traitées en arrière-plan.
 	inscriptions chan struct{}
@@ -68,7 +70,7 @@ type Service struct {
 
 // New crée le service.
 func New(c Config) *Service {
-	return &Service{Config: c, now: time.Now, inscriptions: make(chan struct{}, 20), appareils: appareils{m: map[string]demandeAppareil{}}}
+	return &Service{Config: c, now: time.Now, calculs: make(chan struct{}, 2), inscriptions: make(chan struct{}, 20), appareils: appareils{m: map[string]demandeAppareil{}}}
 }
 
 // Cible est le site d'une requête, une fois le droit d'accès vérifié.
@@ -149,6 +151,40 @@ func (s *Service) verrou(id string) func() {
 	mu, _ := s.locks.LoadOrStore(id, &sync.Mutex{})
 	mu.(*sync.Mutex).Lock()
 	return mu.(*sync.Mutex).Unlock
+}
+
+const attenteCalcul = 10 * time.Second
+
+func prendre(ctx context.Context, c chan struct{}) (func(), error) {
+	t := time.NewTimer(attenteCalcul)
+	defer t.Stop()
+	select {
+	case c <- struct{}{}:
+		return func() { <-c }, nil
+	case <-t.C:
+	case <-ctx.Done():
+	}
+	return nil, errOccupe
+}
+
+// monTour : une opération longue à la fois par compte. Quelqu'un qui en lance cent n'attend que lui-même.
+func (s *Service) monTour(ctx context.Context, email string) (func(), error) {
+	c, _ := s.tours.LoadOrStore(email, make(chan struct{}, 1))
+	return prendre(ctx, c.(chan struct{}))
+}
+
+// calcul réserve en plus l'une des deux places de calcul du serveur (mémoire et processeur).
+func (s *Service) calcul(ctx context.Context, email string) (func(), error) {
+	mien, err := s.monTour(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	tous, err := prendre(ctx, s.calculs)
+	if err != nil {
+		mien()
+		return nil, err
+	}
+	return func() { tous(); mien() }, nil
 }
 
 func limitesDe(role accounts.Role) Limites {

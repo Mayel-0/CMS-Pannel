@@ -4,11 +4,13 @@
 package versions
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -139,6 +141,29 @@ func read(dir, id string) (file, error) {
 	return f, nil
 }
 
+// entete lit la description d'une version sans décoder les textes, écrits en dernier : lister 100 versions d'un gros
+// site ne coûte presque rien.
+func entete(dir, id string) (Entry, error) {
+	f, err := os.Open(filepath.Join(dir, id+".json"))
+	if err != nil {
+		return Entry{}, err
+	}
+	defer f.Close()
+	raw := make([]byte, 4<<10)
+	n, err := io.ReadFull(f, raw)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return Entry{}, err
+	}
+	tete, _, ok := bytes.Cut(raw[:n], []byte(`,"files":{`))
+	if !ok { // description plus longue que prévu : lecture complète
+		v, err := read(dir, id)
+		return v.Entry, err
+	}
+	var e Entry
+	err = json.Unmarshal(append(tete, '}'), &e)
+	return e, err
+}
+
 // List renvoie les versions, de la plus récente à la plus ancienne.
 func List(dir string) ([]Entry, error) {
 	all, err := ids(dir)
@@ -147,11 +172,11 @@ func List(dir string) ([]Entry, error) {
 	}
 	out := make([]Entry, 0, len(all))
 	for _, id := range all {
-		f, err := read(dir, id)
+		e, err := entete(dir, id)
 		if err != nil {
 			continue // une version abîmée ne cache pas les autres
 		}
-		out = append(out, f.Entry)
+		out = append(out, e)
 	}
 	return out, nil
 }

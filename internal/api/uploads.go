@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Mayel-0/CMS-Pannel/internal/photo"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
 
 const (
 	maxUploadBytes = 5 << 20  // 5 Mio par image
-	maxPixels      = 16 << 20 // évite les « bombes » de décompression
 	multipartSlack = 64 << 10 // en-têtes multipart autour du fichier
 	jpegQuality    = 85
 	uploadsDir     = "uploads/"
@@ -29,9 +29,6 @@ const (
 // des images d'origine du site (ex. caliente.jpg). Ni « / », ni « .. », ni fichier caché : rien ne sort
 // de uploads/, et seuls JPEG et PNG sont servis.
 var uploadName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}\.(jpg|jpeg|png)$`)
-
-// decodages limite la mémoire : douze images de 16 Mpx envoyées ensemble (47 Ko chacune) prenaient 800 Mo.
-var decodages = make(chan struct{}, 1)
 
 const decodageMax = 10 * time.Second // attente avant d'abandonner
 
@@ -58,19 +55,20 @@ func (h *handler) postUpload(w http.ResponseWriter, r *http.Request, st store.Co
 		writeError(w, http.StatusBadRequest, "Aucune image n'a été reçue.")
 		return
 	}
-	// Une image décodée prend bien plus de mémoire que son fichier : une à la fois.
-	select {
-	case decodages <- struct{}{}:
-	case <-time.After(decodageMax):
+	rendre, err := photo.Reserver(r.Context(), decodageMax)
+	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "Beaucoup d'images arrivent en même temps. Réessayez dans un instant.")
 		return
-	case <-r.Context().Done():
-		return
 	}
-	data, ext, status, msg := func() ([]byte, string, int, string) {
-		defer func() { <-decodages }() // même si le décodage plante
-		return cleanImage(raw)
-	}()
+	defer rendre() // même si le décodage plante
+	// Recompté ici, une photo à la fois : cent envois simultanés ne dépassent pas la place du site.
+	if h.canUpload != nil {
+		if err := h.canUpload(r); err != nil {
+			writeError(w, http.StatusInsufficientStorage, err.Error())
+			return
+		}
+	}
+	data, ext, status, msg := cleanImage(raw)
 	if status != 0 {
 		writeError(w, status, msg)
 		return
@@ -118,12 +116,12 @@ func readFilePart(r *http.Request) ([]byte, error) {
 // cleanImage renvoie l'image recompressée, son extension, ou un statut HTTP d'erreur non nul.
 func cleanImage(raw []byte) (data []byte, ext string, status int, msg string) {
 	const unsupported = "Format d'image non accepté : utilisez une photo JPEG ou PNG."
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || (format != "jpeg" && format != "png") {
-		return nil, "", http.StatusUnsupportedMediaType, unsupported
-	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxPixels/cfg.Height {
+	format, _, err := photo.Dimensions(raw)
+	if errors.Is(err, photo.ErrTaille) {
 		return nil, "", http.StatusRequestEntityTooLarge, "L'image est trop grande (dimensions)."
+	}
+	if err != nil {
+		return nil, "", http.StatusUnsupportedMediaType, unsupported
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
@@ -137,6 +135,9 @@ func cleanImage(raw []byte) (data []byte, ext string, status int, msg string) {
 	}
 	if err != nil {
 		return nil, "", http.StatusInternalServerError, "Une erreur est survenue. Réessayez dans un instant."
+	}
+	if format == "jpeg" {
+		return photo.AvecOrientation(out.Bytes(), photo.Orientation(raw)), ext, 0, ""
 	}
 	return out.Bytes(), ext, 0, ""
 }

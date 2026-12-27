@@ -4,6 +4,7 @@
 package blocs
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -65,7 +66,9 @@ var (
 	ErrTropDePages = fmt.Errorf("Un site peut avoir %d pages au plus.", MaxPages)
 
 	idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,59}$`)
-	reserves  = map[string]bool{GlobalID: true, "manifest": true, "schema": true, "uploads": true, "polices": true, "style": true, "content": true}
+	// urlPattern : une page du site, ou une adresse https (jamais javascript:, ni « //autre-site »).
+	urlPattern = regexp.MustCompile(`^(?:|/|/[^/\\\s"'<>][^\\\s"'<>]*|https://[^\s"'<>]+)$`)
+	reserves   = map[string]bool{GlobalID: true, "manifest": true, "schema": true, "uploads": true, "polices": true, "style": true, "content": true}
 )
 
 // Lire décode un manifeste.
@@ -204,6 +207,11 @@ func Creer(d Demande) (map[string][]byte, error) {
 	return files, nil
 }
 
+// SchemaInterne dit si un schéma est exactement un de ceux du panel : son coût est connu, il n'est pas à vérifier.
+func SchemaInterne(raw []byte) bool {
+	return bytes.Equal(raw, pageSchema) || bytes.Equal(raw, siteSchema)
+}
+
 // Schemas renvoie les schémas à jour, réécrits à chaque changement de structure du site.
 func Schemas() map[string][]byte {
 	return map[string][]byte{"content/" + pageSchemaFile: pageSchema, "content/" + siteSchemaFile: siteSchema}
@@ -220,6 +228,9 @@ func (m Manifeste) Valide() error {
 			return fmt.Errorf("identifiant de page invalide ou en double : %q", p.ID)
 		}
 		vus[p.ID] = true
+		if !urlPattern.MatchString(p.URL) {
+			return fmt.Errorf("page %q : adresse invalide", p.ID)
+		}
 		if _, ok := Label(p.Label, 120); !ok {
 			return fmt.Errorf("page %q sans nom", p.ID)
 		}

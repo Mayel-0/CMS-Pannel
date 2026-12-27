@@ -57,11 +57,16 @@ func validate(schema, doc []byte) ([]string, error) {
 		return nil, err
 	}
 	var out []string
-	collect(ve, &out)
+	collect(ve, &out) // borné à maxProblemes : inutile d'en lire plus, et la réponse reste petite
 	return out, nil
 }
 
+const maxProblemes = 50
+
 func collect(ve *jsonschema.ValidationError, out *[]string) {
+	if len(*out) >= maxProblemes {
+		return
+	}
 	if len(ve.Causes) > 0 {
 		for _, c := range ve.Causes {
 			collect(c, out)

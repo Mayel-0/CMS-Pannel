@@ -163,7 +163,7 @@ func callCookie(path string, body, out any) (string, error) {
 		return "", err
 	}
 	for _, c := range resp.Cookies() {
-		if c.Name == "cms_session" {
+		if strings.HasSuffix(c.Name, "cms_session") {
 			return c.Name + "=" + c.Value, nil
 		}
 	}

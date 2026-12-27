@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Mayel-0/CMS-Pannel/internal/blocs"
 )
 
 // Attaques trouvées à l'audit du 27/12/2026 : chacune bloquait un cœur du serveur pendant des minutes ou des heures.
@@ -30,7 +32,14 @@ func TestSchemasQuiBloquentRefuses(t *testing.T) {
 		"$dynamicRef":      {`{"$dynamicRef":"#a"}`, `{}`},
 		"renvoi extérieur": {`{"$ref":"file:///etc/passwd"}`, `{}`},
 		"imbrication":      {`{}`, strings.Repeat("[", 100_000) + strings.Repeat("]", 100_000)},
-		"beaucoup de tout": {`{"items":{"allOf":[` + strings.Repeat(`{"type":"object"},`, 400) + `{}]}}`, grand},
+		// Audit du soir : un nombre hors limites faisait échouer la lecture, donc sauter tout le contrôle.
+		"nombre hors limites": {string(expo), `{"n":1e999}`},
+		"nombre dans schéma":  {`{"minimum":1e999999}`, `1`},
+		"nombres géants":      {`{"items":{"minimum":3}}`, "[" + strings.Repeat("1e999999,", 100_000) + "1]"},
+		"nombre très long":    {`{"type":"integer"}`, strings.Repeat("9", 500_000)},
+		"vieux format":        {`{"$schema":"http://json-schema.org/draft-04/schema#","id":"mem:///x"}`, `{}`},
+		"expression répétée":  {`{"allOf":[` + strings.Repeat(`{"pattern":"(a|b)c$"},`, 4096) + `{}]}`, string(texte)},
+		"beaucoup de tout":    {`{"items":{"allOf":[` + strings.Repeat(`{"type":"object"},`, 400) + `{}]}}`, grand},
 	} {
 		debut := time.Now()
 		_, err := validate([]byte(c[0]), []byte(c[1]))
@@ -79,4 +88,25 @@ func TestGrossePageAcceptee(t *testing.T) {
 		t.Fatalf("%v %v", err, p)
 	}
 	t.Logf("%d Ko vérifiés en %s", len(doc)>>10, time.Since(debut))
+}
+
+func FuzzValidate(f *testing.F) {
+	f.Add([]byte(`{"type":"object","properties":{"a":{"pattern":"^a+$"}}}`), []byte(`{"a":"aa","n":1e999}`))
+	f.Add([]byte(`{"$defs":{"a":{"items":{"$ref":"#/$defs/b"}},"b":{"enum":[1,"x"]}},"$ref":"#/$defs/a"}`), []byte(`[1,"x",[2]]`))
+	f.Fuzz(func(t *testing.T, schema, doc []byte) {
+		debut := time.Now()
+		_, _ = validate(schema, doc)
+		if d := time.Since(debut); d > 3*time.Second {
+			t.Fatalf("%s", d)
+		}
+	})
+}
+
+// Une page en blocs remplie d'éléments vides : chaque erreur garde de la mémoire, 1 Mo envoyé en prenait 2 400.
+func TestPageDeBlocsFausseBornee(t *testing.T) {
+	schema := blocs.Schemas()["content/schema/page.schema.json"]
+	doc := `{"titre":"x","blocs":[` + strings.Repeat("{},", 300_000) + `{}]}`
+	if _, err := validate(schema, []byte(doc)); !errors.Is(err, ErrTropComplexe) {
+		t.Errorf("%v", err)
+	}
 }

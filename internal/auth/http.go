@@ -12,9 +12,11 @@ import (
 )
 
 const (
-	cookieName = "cms_session"
-	csrfHeader = "X-CSRF-Token"
-	maxBody    = 8 << 10
+	// En ligne, « __Host- » interdit à un autre sous-domaine (site client, démo) de poser ce cookie à la place du panel.
+	cookieName      = "__Host-cms_session"
+	cookieNameLocal = "cms_session" // http://localhost : le préfixe exige HTTPS
+	csrfHeader      = "X-CSRF-Token"
+	maxBody         = 8 << 10
 )
 
 // KeyAuthenticator est la première étape : preuve de possession de la clé.
@@ -34,6 +36,13 @@ type Handler struct {
 
 // AllowLocalHTTP autorise le cookie de session sans HTTPS. Réservé au mode local, qui n'écoute que sur la machine.
 func (h *Handler) AllowLocalHTTP() { h.insecure = true }
+
+func (h *Handler) cookie() string {
+	if h.insecure {
+		return cookieNameLocal
+	}
+	return cookieName
+}
 
 // NewHandler assemble le service de codes et la vérification de clé.
 func NewHandler(svc *Service, keys KeyAuthenticator) *Handler {
@@ -100,7 +109,7 @@ func SessionFrom(r *http.Request) (Session, bool) {
 // Protect exige une session valide et, sur les écritures, le jeton CSRF.
 func (h *Handler) Protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie(cookieName)
+		c, err := r.Cookie(h.cookie())
 		if err != nil {
 			reply(w, http.StatusUnauthorized, "Vous devez vous connecter.")
 			return
@@ -155,6 +164,8 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrLocked):
 		reply(w, http.StatusTooManyRequests, lockedMessage)
+	case errors.Is(err, ErrTooSoon):
+		reply(w, http.StatusTooManyRequests, "Beaucoup de codes demandés pour ce compte. Réessayez dans une heure.")
 	case err != nil:
 		fail(w, "envoi du code", err)
 	default:
@@ -179,7 +190,7 @@ func (h *Handler) verify(w http.ResponseWriter, r *http.Request) {
 		fail(w, "ouverture de session", err)
 	default:
 		http.SetCookie(w, &http.Cookie{
-			Name: cookieName, Value: sess.Token, Path: "/",
+			Name: h.cookie(), Value: sess.Token, Path: "/",
 			MaxAge:   int(sessionTTL / time.Second),
 			HttpOnly: true, Secure: !h.insecure, SameSite: http.SameSiteStrictMode,
 		})
@@ -188,11 +199,11 @@ func (h *Handler) verify(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(cookieName); err == nil {
+	if c, err := r.Cookie(h.cookie()); err == nil {
 		h.svc.Logout(c.Value)
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: cookieName, Value: "", Path: "/", MaxAge: -1,
+		Name: h.cookie(), Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, Secure: !h.insecure, SameSite: http.SameSiteStrictMode,
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"message": "Vous êtes déconnecté."})

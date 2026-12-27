@@ -29,6 +29,12 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "sauvegarde" {
+		if err := runSauvegarde(os.Args[2:], os.Stdout); err != nil {
+			log.Fatalf("sauvegarde : %v", err)
+		}
+		return
+	}
 	configPath := flag.String("config", "sites.yaml", "chemin du fichier sites.yaml")
 	addr := flag.String("addr", "127.0.0.1:8080", "adresse d'écoute (derrière Nginx)")
 	dbPath := flag.String("db", "accounts.db", "chemin de la base SQLite des comptes")
@@ -70,6 +76,8 @@ func newServer(addr string, h http.Handler) *http.Server {
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    32 << 10,
 	}
 }
 

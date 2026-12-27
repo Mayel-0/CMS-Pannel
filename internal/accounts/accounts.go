@@ -72,7 +72,8 @@ type Store struct {
 
 // Open ouvre (et crée si besoin) la base SQLite des comptes.
 func Open(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
+	// secure_delete : ce qui est effacé (codes, jetons, comptes) l'est vraiment du fichier, donc aussi des copies.
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=secure_delete(1)&_pragma=trusted_schema(0)")
 	if err != nil {
 		return nil, fmt.Errorf("ouverture de la base : %w", err)
 	}
@@ -317,6 +318,15 @@ func (s *Store) Challenge(email string) (string, error) {
 // SignedMessage est le message que le client doit signer pour un défi donné.
 func SignedMessage(nonce string) []byte { return []byte(loginContext + nonce) }
 
+// cleLeurre : clé publique dont personne n'a la clé privée.
+var cleLeurre = func() ed25519.PublicKey {
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	return pub
+}()
+
 // Authenticate vérifie la signature du défi avec la clé publique du compte.
 // Toute cause d'échec (compte inconnu, révoqué, défi périmé ou rejoué, mauvaise
 // signature, clé d'un autre compte) renvoie la même ErrInvalidCredentials.
@@ -331,8 +341,12 @@ func (s *Store) Authenticate(ctx context.Context, email, nonce string, signature
 		`SELECT id, email, site_id, public_key, generation, role FROM accounts
 		 WHERE email = ? AND revoked_at IS NULL AND public_key IS NOT NULL`, addr).
 		Scan(&acc.ID, &acc.Email, &acc.SiteID, &pub, &acc.Generation, &acc.Role)
-	if err != nil || len(pub) != ed25519.PublicKeySize ||
-		!ed25519.Verify(ed25519.PublicKey(pub), SignedMessage(nonce), signature) {
+	if err != nil || len(pub) != ed25519.PublicKeySize {
+		// Même calcul que pour un vrai compte : la durée de la réponse ne dit pas si l'adresse existe.
+		_ = ed25519.Verify(cleLeurre, SignedMessage(nonce), signature)
+		return Account{}, ErrInvalidCredentials
+	}
+	if !ed25519.Verify(ed25519.PublicKey(pub), SignedMessage(nonce), signature) {
 		return Account{}, ErrInvalidCredentials
 	}
 	return acc, nil

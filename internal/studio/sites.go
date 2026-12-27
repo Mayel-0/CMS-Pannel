@@ -55,7 +55,7 @@ func (s *Service) nouveauSite(ctx context.Context, acc accounts.Account, nom str
 			return accounts.Site{}, err
 		}
 		if lim.SitesTotal > 0 && len(tous) >= lim.SitesTotal {
-			return accounts.Site{}, demande(http.StatusServiceUnavailable, "Le panel est complet pour le moment. Vous pouvez le lancer sur votre ordinateur, sans limite.")
+			return accounts.Site{}, errComplet
 		}
 	}
 	b := make([]byte, 4)
@@ -90,6 +90,21 @@ func (s *Service) installer(ctx context.Context, site accounts.Site, a auteur, t
 	if err := s.enregistrer(ctx, site, a, textes); err != nil {
 		return err
 	}
+	s.creation.Lock()
+	defer s.creation.Unlock()
+	proprio, err := s.Comptes.Get(ctx, site.Owner) // supprimé ou coupé pendant la création
+	if err != nil {
+		return err
+	}
+	if lim := limitesDe(proprio.Role); lim.SitesTotal > 0 {
+		tous, err := s.Comptes.SitesOf(ctx, "")
+		if err != nil {
+			return err
+		}
+		if len(tous) >= lim.SitesTotal {
+			return errComplet
+		}
+	}
 	return s.Comptes.AddSite(ctx, site)
 }
 
@@ -120,9 +135,13 @@ func (s *Service) creerSite(w http.ResponseWriter, r *http.Request, acc accounts
 }
 
 func (s *Service) creer(ctx context.Context, acc accounts.Account, in demandeSite) (accounts.Site, error) {
-	// Une création à la fois : la limite de sites ne se contourne pas avec deux requêtes simultanées.
-	s.creation.Lock()
-	defer s.creation.Unlock()
+	// Une création à la fois par compte : la limite de sites ne se contourne pas avec deux requêtes simultanées, et un
+	// GitHub lent chez l'un ne fait pas attendre les autres.
+	rendre, err := s.monTour(ctx, acc.Email)
+	if err != nil {
+		return accounts.Site{}, err
+	}
+	defer rendre()
 	site, err := s.nouveauSite(ctx, acc, in.Nom)
 	if err != nil {
 		return site, err
@@ -483,6 +502,12 @@ func (s *Service) apercu(w http.ResponseWriter, r *http.Request) {
 	if !lire(w, r, &in) {
 		return
 	}
+	rendre, err := s.calcul(r.Context(), c.Compte.Email)
+	if err != nil {
+		echec(w, "aperçu", err)
+		return
+	}
+	defer rendre()
 	m, err := lireManifeste(c.Dir)
 	if err != nil || !m.Constructeur {
 		erreur(w, http.StatusConflict, "Ce site a son propre aperçu.")

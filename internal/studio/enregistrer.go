@@ -24,6 +24,8 @@ import (
 type etat map[string][]byte
 
 var (
+	errOccupe    = &api.UserError{Code: http.StatusServiceUnavailable, Message: "Beaucoup de demandes en même temps. Réessayez dans un instant."}
+	errComplet   = &api.UserError{Code: http.StatusServiceUnavailable, Message: "Le panel est complet pour le moment. Vous pouvez le lancer sur votre ordinateur, sans limite."}
 	errPlace     = &api.UserError{Code: http.StatusInsufficientStorage, Message: "La place prévue pour ce site est pleine. Retirez des photos ou raccourcissez les textes."}
 	errConflit   = &api.UserError{Code: http.StatusConflict, Message: "Le dépôt GitHub a été modifié ailleurs. Dans les réglages du site, choisissez « Récupérer depuis GitHub », puis refaites votre modification. Rien n'a été écrasé."}
 	errSansJeton = &api.UserError{Code: http.StatusConflict, Message: "La connexion à GitHub manque ou n'est plus valable. Reconnectez GitHub depuis « Vos sites », puis réessayez."}
@@ -275,14 +277,23 @@ func (s *Service) Direct(r *http.Request) api.DirectSave {
 	}
 }
 
+// maxPhotosClient : large pour un vrai site, mais une clé volée ne remplit pas le disque du serveur.
+const maxPhotosClient = 500 << 20
+
 // PlaceImages refuse un envoi quand les photos du site ont atteint leur limite.
 func (s *Service) PlaceImages(r *http.Request) error {
 	c, ok := s.Acces(r)
-	if !ok || c.Site == nil {
+	if !ok {
 		return nil
 	}
-	lim := s.limitesDuSite(r.Context(), *c.Site)
-	if lim.Images > 0 && poids(filepath.Join(c.Dir, "uploads")) >= lim.Images {
+	max := int64(0)
+	if c.Site != nil {
+		max = s.limitesDuSite(r.Context(), *c.Site).Images
+	}
+	if max == 0 && c.Compte.Role == accounts.RoleClient {
+		max = maxPhotosClient
+	}
+	if max > 0 && poids(filepath.Join(c.Dir, "uploads")) >= max {
 		return errPlace
 	}
 	return nil

@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"regexp/syntax"
 	"strings"
+
+	"github.com/Mayel-0/CMS-Pannel/internal/blocs"
 )
 
 // Un schéma peut venir d'un inconnu (.zip, dépôt GitHub). Quelques lignes suffisent à en écrire un qui occupe le
@@ -15,32 +17,61 @@ import (
 // verifierCout calcule AVANT de valider le travail maximal, et refuse au-delà. La validation ne peut pas être
 // interrompue une fois lancée.
 const (
-	maxTravail  = 40_000_000 // nœuds du schéma (renvois dépliés) × nœuds du document
-	maxRegle    = 20_000_000 // instructions de l'expression × longueur du plus long texte
-	maxDepth    = 200        // imbrication d'un document ou d'un schéma
-	maxPatterns = 400        // expressions régulières différentes
+	maxTravail  = 3_000_000   // nœuds du schéma (renvois dépliés) × nœuds du document
+	maxSchema   = 20_000      // nœuds du schéma, renvois dépliés (la plus grosse page réelle : 900)
+	maxRegle    = 150_000_000 // instructions des expressions (renvois dépliés) × longueur totale des textes
+	maxListe    = 200         // éléments d'une liste dans une page en blocs (le schéma s'arrête à 80)
+	maxElements = 20_000      // nœuds d'une page en blocs
+	maxNombre   = 40          // caractères d'un nombre : « 1e999999 » occuperait le processeur à lui seul
+	maxDepth    = 200         // imbrication d'un document ou d'un schéma
+	maxPatterns = 400         // expressions régulières différentes
 )
 
 // ErrTropComplexe : schéma ou document trop coûteux à vérifier.
 var ErrTropComplexe = errors.New("schéma trop complexe")
 
-type coutDoc struct{ noeuds, texte int }
+type coutDoc struct {
+	noeuds, texte, liste int // liste : la plus longue
+	err                  error
+}
 
 func mesurer(v any, d *coutDoc) {
 	d.noeuds++
 	switch x := v.(type) {
 	case map[string]any:
 		for k, e := range x {
-			d.texte = max(d.texte, len(k))
+			d.texte += len(k)
 			mesurer(e, d)
 		}
 	case []any:
+		d.liste = max(d.liste, len(x))
 		for _, e := range x {
 			mesurer(e, d)
 		}
 	case string:
-		d.texte = max(d.texte, len(x))
+		d.texte += len(x)
+	case json.Number:
+		if !nombreSimple(x) {
+			d.err = fmt.Errorf("%w : nombre hors limites", ErrTropComplexe)
+		}
 	}
+}
+
+// nombreSimple refuse les nombres qu'un calcul exact ferait exploser. Un nombre à virgule habituel passe toujours.
+func nombreSimple(n json.Number) bool {
+	if len(n) > maxNombre {
+		return false
+	}
+	_, err := n.Float64()
+	return err == nil
+}
+
+// lireJSON décode en gardant les nombres tels quels : c'est aussi ce que fait la validation, donc rien ne lui échappe.
+func lireJSON(raw []byte) (v any, err error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	err = dec.Decode(&v)
+	return v, err
 }
 
 // profondeur borne l'imbrication sans décoder : un JSON à 200 000 crochets ferait déborder les fonctions récursives.
@@ -66,72 +97,114 @@ func profondeur(raw []byte) error {
 	return nil
 }
 
+// poids d'un morceau de schéma, renvois dépliés : ses nœuds, et les instructions de ses expressions régulières.
+type poids struct{ noeuds, regles int }
+
+func (p poids) plus(q poids) poids {
+	return poids{min(p.noeuds+q.noeuds, maxSchema+1), min(p.regles+q.regles, maxRegle+1)}
+}
+
 type compteur struct {
 	racine   any
-	vus      map[string]int // renvoi -> coût déjà calculé
+	vus      map[string]poids // renvoi -> coût déjà calculé
 	encours  map[string]bool
-	patterns map[string]bool
+	patterns map[string]int // expression -> instructions
 }
 
 func verifierCout(schema, doc []byte) error {
 	if err := errors.Join(profondeur(schema), profondeur(doc)); err != nil {
 		return err
 	}
-	var s, v any
-	if json.Unmarshal(schema, &s) != nil || json.NewDecoder(bytes.NewReader(doc)).Decode(&v) != nil {
-		return nil // JSON invalide : refusé juste après, avec un meilleur message
+	s, err := lireJSON(schema)
+	if err != nil {
+		return nil // schéma illisible : refusé juste après par le même décodeur, avec un meilleur message
 	}
-	c := compteur{racine: s, vus: map[string]int{}, encours: map[string]bool{}, patterns: map[string]bool{}}
-	n, err := c.cout(s, true)
+	v, err := lireJSON(doc)
+	if err != nil {
+		return nil
+	}
+	var d, dansSchema coutDoc
+	mesurer(v, &d)
+	mesurer(s, &dansSchema)
+	if err := errors.Join(d.err, dansSchema.err); err != nil {
+		return err
+	}
+	// Les vieilles versions du format changent le sens des renvois (« id ») : le calcul serait faux.
+	if m, ok := s.(map[string]any); ok {
+		if v, ok := m["$schema"].(string); ok && !versionsSchema[strings.TrimSuffix(v, "#")] {
+			return fmt.Errorf("%w : $schema %q non accepté", ErrTropComplexe, v)
+		}
+	}
+	if blocs.SchemaInterne(schema) {
+		// Schéma connu, mais chaque bloc faux coûte cher à expliquer : 300 000 « {} » (1 Mo) prenaient 2,4 Go de mémoire.
+		if d.liste > maxListe || d.noeuds > maxElements {
+			return ErrTropComplexe
+		}
+		return nil
+	}
+	c := compteur{racine: s, vus: map[string]poids{}, encours: map[string]bool{}, patterns: map[string]int{}}
+	p, err := c.cout(s, true)
 	if err != nil {
 		return err
 	}
-	var d coutDoc
-	mesurer(v, &d)
-	if n*d.noeuds > maxTravail {
+	if p.noeuds > maxSchema || p.noeuds*d.noeuds > maxTravail || p.regles*max(d.texte, 1) > maxRegle {
 		return ErrTropComplexe
 	}
-	return c.expressions(d.texte)
+	return nil
 }
 
-// cout compte les nœuds du schéma une fois tous les renvois dépliés, plafonné à maxTravail.
-func (c *compteur) cout(v any, racine bool) (int, error) {
-	n := 1
+var versionsSchema = map[string]bool{
+	"http://json-schema.org/draft-07/schema":       true,
+	"https://json-schema.org/draft/2019-09/schema": true,
+	"https://json-schema.org/draft/2020-12/schema": true,
+}
+
+// cout pèse le schéma une fois tous les renvois dépliés (plafonné : le calcul lui-même ne déborde pas).
+func (c *compteur) cout(v any, racine bool) (poids, error) {
+	n := poids{noeuds: 1}
 	ajouter := func(e any) error {
 		k, err := c.cout(e, false)
-		n = min(n+k, maxTravail+1)
+		n = n.plus(k)
 		return err
 	}
 	switch x := v.(type) {
 	case []any:
 		for _, e := range x {
 			if err := ajouter(e); err != nil {
-				return 0, err
+				return poids{}, err
 			}
 		}
 	case map[string]any:
 		// Ces mots-clés changent la cible des renvois : inutiles ici, ils fausseraient le calcul.
 		for _, k := range []string{"$dynamicRef", "$recursiveRef", "$anchor", "$dynamicAnchor"} {
 			if _, ok := x[k].(string); ok {
-				return 0, fmt.Errorf("%w : %s non accepté", ErrTropComplexe, k)
+				return poids{}, fmt.Errorf("%w : %s non accepté", ErrTropComplexe, k)
 			}
 		}
 		if _, ok := x["$id"].(string); ok && !racine {
-			return 0, fmt.Errorf("%w : $id non accepté", ErrTropComplexe)
+			return poids{}, fmt.Errorf("%w : $id non accepté", ErrTropComplexe)
 		}
 		if ref, ok := x["$ref"].(string); ok {
 			k, err := c.renvoi(ref)
 			if err != nil {
-				return 0, err
+				return poids{}, err
 			}
-			n = min(n+k, maxTravail+1)
+			n = n.plus(k)
 		}
 		if p, ok := x["pattern"].(string); ok {
-			c.patterns[p] = true
+			k, err := c.expression(p)
+			if err != nil {
+				return poids{}, err
+			}
+			n = n.plus(poids{regles: k})
 		}
 		if pp, ok := x["patternProperties"].(map[string]any); ok {
 			for p := range pp {
-				c.patterns[p] = true
+				k, err := c.expression(p)
+				if err != nil {
+					return poids{}, err
+				}
+				n = n.plus(poids{regles: k})
 			}
 		}
 		for k, e := range x {
@@ -139,20 +212,20 @@ func (c *compteur) cout(v any, racine bool) (int, error) {
 				continue // compté là où on y renvoie
 			}
 			if err := ajouter(e); err != nil {
-				return 0, err
+				return poids{}, err
 			}
 		}
 	}
 	return n, nil
 }
 
-func (c *compteur) renvoi(ref string) (int, error) {
+func (c *compteur) renvoi(ref string) (poids, error) {
 	if n, ok := c.vus[ref]; ok {
 		return n, nil
 	}
 	chemin, ok := strings.CutPrefix(ref, "#/")
 	if !ok || c.encours[ref] {
-		return 0, fmt.Errorf("%w : renvoi %q non accepté", ErrTropComplexe, ref)
+		return poids{}, fmt.Errorf("%w : renvoi %q non accepté", ErrTropComplexe, ref)
 	}
 	cible := c.racine
 	for _, p := range strings.Split(chemin, "/") {
@@ -161,10 +234,10 @@ func (c *compteur) renvoi(ref string) (int, error) {
 		}
 		m, ok := cible.(map[string]any)
 		if !ok {
-			return 0, fmt.Errorf("%w : renvoi %q", ErrTropComplexe, ref)
+			return poids{}, fmt.Errorf("%w : renvoi %q", ErrTropComplexe, ref)
 		}
 		if cible, ok = m[strings.NewReplacer("~1", "/", "~0", "~").Replace(p)]; !ok {
-			return 0, fmt.Errorf("%w : renvoi %q introuvable", ErrTropComplexe, ref)
+			return poids{}, fmt.Errorf("%w : renvoi %q introuvable", ErrTropComplexe, ref)
 		}
 	}
 	c.encours[ref] = true
@@ -174,25 +247,20 @@ func (c *compteur) renvoi(ref string) (int, error) {
 	return n, err
 }
 
-func (c *compteur) expressions(texte int) error {
-	if len(c.patterns) > maxPatterns {
-		return ErrTropComplexe
+// expression renvoie la taille d'une expression régulière compilée.
+func (c *compteur) expression(p string) (int, error) {
+	if n, ok := c.patterns[p]; ok {
+		return n, nil
 	}
-	for p := range c.patterns {
-		if len(p) > 1000 {
-			return ErrTropComplexe
-		}
-		re, err := syntax.Parse(p, syntax.Perl)
-		if err != nil {
-			continue // refusée ensuite, à la lecture du schéma
-		}
-		prog, err := syntax.Compile(re.Simplify())
-		if err != nil {
-			continue
-		}
-		if len(prog.Inst)*max(texte, 1) > maxRegle {
-			return ErrTropComplexe
+	if len(p) > 1000 || len(c.patterns) >= maxPatterns {
+		return 0, ErrTropComplexe
+	}
+	n := 0
+	if re, err := syntax.Parse(p, syntax.Perl); err == nil { // sinon refusée ensuite, à la lecture du schéma
+		if prog, err := syntax.Compile(re.Simplify()); err == nil {
+			n = len(prog.Inst)
 		}
 	}
-	return nil
+	c.patterns[p] = n
+	return n, nil
 }

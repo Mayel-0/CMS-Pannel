@@ -2,14 +2,10 @@ package studio
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
-	_ "image/jpeg" // formats acceptés
-	_ "image/png"
 	"io"
 	"io/fs"
 	"net/http"
@@ -24,6 +20,7 @@ import (
 	"github.com/Mayel-0/CMS-Pannel/internal/api"
 	"github.com/Mayel-0/CMS-Pannel/internal/blocs"
 	"github.com/Mayel-0/CMS-Pannel/internal/github"
+	"github.com/Mayel-0/CMS-Pannel/internal/photo"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 )
 
@@ -37,7 +34,8 @@ const (
 	maxTexte    = 1 << 20
 	maxImage    = 5 << 20
 	maxDeballe  = 25 << 20
-	maxPixels   = 16 << 20
+	// maxPixelsImport : environ 80 photos de 1600 × 1200.
+	maxPixelsImport = 160 << 20
 )
 
 var (
@@ -72,13 +70,45 @@ func ecrireImages(dir string, images etat) error {
 	return nil
 }
 
-func imageValable(data []byte) bool {
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
-	return err == nil && (format == "jpeg" || format == "png") && cfg.Width > 0 && cfg.Height > 0 && cfg.Width <= maxPixels/cfg.Height
+// nettoyerImages remplace chaque photo par sa version propre (package photo). Le total de pixels est borné : ouvrir des
+// centaines de grandes images occuperait le processeur trop longtemps.
+func (s *Service) nettoyerImages(ctx context.Context, images etat) error {
+	refus := func(p, raison string) error {
+		return demande(http.StatusUnprocessableEntity, "Ce site ne peut pas être repris : "+p+" "+raison+".")
+	}
+	total := 0
+	for p, data := range images {
+		_, n, err := photo.Dimensions(data)
+		if err != nil {
+			return refus(p, "n'est pas une photo JPEG ou PNG lisible, ou elle est trop grande")
+		}
+		total += n
+	}
+	if total > maxPixelsImport && !s.Local {
+		return demande(http.StatusRequestEntityTooLarge, "Les photos de ce site sont trop grandes au total. Réduisez-les (1600 pixels de large suffisent), puis réessayez.")
+	}
+	for p, data := range images {
+		propre, err := func() ([]byte, error) {
+			rendre, err := photo.Reserver(ctx, attenteCalcul)
+			if err != nil {
+				return nil, errOccupe
+			}
+			defer rendre()
+			return photo.Nettoyer(data)
+		}()
+		if errors.Is(err, photo.ErrFormat) || errors.Is(err, photo.ErrTaille) {
+			return refus(p, "est abîmée ou n'est pas une vraie photo")
+		}
+		if err != nil {
+			return err
+		}
+		images[p] = propre
+	}
+	return nil
 }
 
-// controler vérifie un site venu d'ailleurs. Les messages disent quoi corriger.
-func controler(textes, images etat) error {
+// controler vérifie les textes d'un site venu d'ailleurs. Les messages disent quoi corriger.
+func controler(textes etat) error {
 	refus := func(format string, a ...any) error {
 		return demande(http.StatusUnprocessableEntity, "Ce site ne peut pas être repris : "+fmt.Sprintf(format, a...)+".")
 	}
@@ -115,11 +145,6 @@ func controler(textes, images etat) error {
 			return refus("content/%s ne respecte pas son schéma (%s)", p.File, strings.TrimSuffix(problemes[0], "."))
 		}
 	}
-	for p, data := range images {
-		if !imageValable(data) {
-			return refus("%s n'est pas une photo JPEG ou PNG lisible", p)
-		}
-	}
 	return nil
 }
 
@@ -130,6 +155,12 @@ func (s *Service) importerZip(w http.ResponseWriter, r *http.Request, acc accoun
 	if s.Local {
 		limite = maxZipLocal
 	}
+	rendre, err := s.calcul(r.Context(), acc.Email)
+	if err != nil {
+		echec(w, "import", err)
+		return
+	}
+	defer rendre()
 	r.Body = http.MaxBytesReader(w, r.Body, limite+(64<<10))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		var gros *http.MaxBytesError
@@ -147,16 +178,21 @@ func (s *Service) importerZip(w http.ResponseWriter, r *http.Request, acc accoun
 		return
 	}
 	defer f.Close()
-	textes, images, err := deballer(f, h.Size)
+	maxTextes := limitesDe(acc.Role).Contenu
+	if maxTextes == 0 {
+		maxTextes = maxDeballe
+	}
+	textes, images, err := deballer(f, h.Size, maxTextes)
 	if err == nil {
-		err = controler(textes, images)
+		err = controler(textes)
+	}
+	if err == nil {
+		err = s.nettoyerImages(r.Context(), images)
 	}
 	if err != nil {
 		echec(w, "import", err)
 		return
 	}
-	s.creation.Lock()
-	defer s.creation.Unlock()
 	site, err := s.nouveauSite(r.Context(), acc, r.FormValue("nom"))
 	if err == nil {
 		err = s.installer(r.Context(), site, auteur{acc.Email, pageSite, "Site importé depuis une archive"}, textes, images)
@@ -169,7 +205,7 @@ func (s *Service) importerZip(w http.ResponseWriter, r *http.Request, acc accoun
 }
 
 // deballer lit une archive sans rien écrire. Un dossier unique autour du site est accepté (« mon-site/content/… »).
-func deballer(f io.ReaderAt, size int64) (textes, images etat, err error) {
+func deballer(f io.ReaderAt, size, maxTextes int64) (textes, images etat, err error) {
 	zr, err := zip.NewReader(f, size)
 	if err != nil {
 		return nil, nil, demande(http.StatusBadRequest, "Ce fichier n'est pas une archive .zip lisible.")
@@ -201,6 +237,11 @@ func deballer(f io.ReaderAt, size int64) (textes, images etat, err error) {
 			return nil, nil, demande(http.StatusRequestEntityTooLarge, "Un fichier de l'archive est trop lourd ou illisible : "+p+".")
 		}
 		reste -= int64(len(data))
+		if limite == maxTexte {
+			if maxTextes -= int64(len(data)); maxTextes < 0 {
+				return nil, nil, errPlace
+			}
+		}
 		dest[p] = data
 	}
 	return textes, images, nil
@@ -221,17 +262,38 @@ func lireBorne(e *zip.File, limite int64) ([]byte, error) {
 }
 
 // exporter donne le site entier : les pages HTML prêtes à héberger, et content/ + uploads/ pour le reprendre ailleurs.
+// L'archive est fabriquée d'abord, puis envoyée : une connexion lente ne garde ni le verrou du site ni la place de calcul.
 func (s *Service) exporter(w http.ResponseWriter, r *http.Request, c Cible) {
-	defer s.verrou(c.ID)()
-	files, err := lireEtat(c.Dir)
+	rendre, err := s.calcul(r.Context(), c.Compte.Email)
 	if err != nil {
 		echec(w, "export", err)
 		return
 	}
-	m, err := lireManifeste(c.Dir)
+	tmp, err := func() (*os.File, error) {
+		defer rendre()
+		defer s.verrou(c.ID)()
+		return archive(c.Dir)
+	}()
 	if err != nil {
 		echec(w, "export", err)
 		return
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+c.ID+`.zip"`)
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeContent(w, r, "", time.Time{}, tmp)
+}
+
+func archive(dir string) (tmp *os.File, err error) {
+	files, err := lireEtat(dir)
+	if err != nil {
+		return nil, err
+	}
+	m, err := lireManifeste(dir)
+	if err != nil {
+		return nil, err
 	}
 	if m.Constructeur {
 		global := blocs.Objet(files["content/global.json"])
@@ -245,8 +307,7 @@ func (s *Service) exporter(w http.ResponseWriter, r *http.Request, c Cible) {
 				nom, op.Racine = "index.html", "./"
 			}
 			if files[nom], err = blocs.Rendre(m, p, blocs.Objet(files["content/"+p.File]), global, op); err != nil {
-				echec(w, "export", err)
-				return
+				return nil, err
 			}
 		}
 		_ = fs.WalkDir(blocs.Polices(), ".", func(p string, d fs.DirEntry, err error) error {
@@ -256,31 +317,40 @@ func (s *Service) exporter(w http.ResponseWriter, r *http.Request, c Cible) {
 			return nil
 		})
 	}
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+c.ID+`.zip"`)
-	w.Header().Set("Cache-Control", "no-store")
-	zw := zip.NewWriter(w)
-	defer zw.Close()
+	if tmp, err = os.CreateTemp("", "export-*.zip"); err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			tmp.Close()
+			os.Remove(tmp.Name())
+		}
+	}()
+	zw := zip.NewWriter(tmp)
 	for p, data := range files {
-		if err := ajouter(zw, p, data); err != nil {
-			return // la connexion est coupée
+		if err := ajouter(zw, p, data, zip.Deflate); err != nil {
+			return nil, err
 		}
 	}
-	images, _ := os.ReadDir(filepath.Join(c.Dir, "uploads"))
+	images, _ := os.ReadDir(filepath.Join(dir, "uploads"))
 	for _, e := range images {
 		p := "uploads/" + e.Name()
 		if !imageLocale.MatchString(p) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(c.Dir, "uploads", e.Name()))
-		if err != nil || ajouter(zw, p, data) != nil {
-			return
+		data, err := os.ReadFile(filepath.Join(dir, "uploads", e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		if err := ajouter(zw, p, data, zip.Store); err != nil { // déjà compressée
+			return nil, err
 		}
 	}
+	return tmp, zw.Close()
 }
 
-func ajouter(zw *zip.Writer, p string, data []byte) error {
-	f, err := zw.CreateHeader(&zip.FileHeader{Name: p, Method: zip.Deflate, Modified: time.Now()})
+func ajouter(zw *zip.Writer, p string, data []byte, methode uint16) error {
+	f, err := zw.CreateHeader(&zip.FileHeader{Name: p, Method: methode, Modified: time.Now()})
 	if err != nil {
 		return err
 	}
@@ -382,7 +452,10 @@ func (s *Service) lireDepot(ctx context.Context, site accounts.Site) (textes, im
 			return nil, nil, err
 		}
 	}
-	return textes, images, controler(textes, images)
+	if err := controler(textes); err != nil {
+		return nil, nil, err
+	}
+	return textes, images, s.nettoyerImages(ctx, images)
 }
 
 // blob évite de retélécharger ce qui est déjà là, à l'identique.
@@ -407,9 +480,14 @@ func (s *Service) lierGitHub(w http.ResponseWriter, r *http.Request, c Cible) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), delaiRequete)
 	defer cancel()
+	rendre, err := s.monTour(ctx, c.Compte.Email)
+	if err != nil {
+		echec(w, "liaison GitHub", err)
+		return
+	}
+	defer rendre()
 	defer s.verrou(c.ID)()
 	site := *c.Site
-	var err error
 	if site.Repo, site.Branch, err = s.choisirDepot(ctx, site.Owner, in.Depot, in.Nouveau, in.Branche, site.Name); err != nil {
 		echec(w, "liaison GitHub", err)
 		return
@@ -468,6 +546,12 @@ func (s *Service) recuperer(w http.ResponseWriter, r *http.Request, c Cible) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), delaiRequete)
 	defer cancel()
+	rendre, err := s.monTour(ctx, c.Compte.Email)
+	if err != nil {
+		echec(w, "récupération", err)
+		return
+	}
+	defer rendre()
 	defer s.verrou(c.ID)()
 	if err := s.reprendre(ctx, *c.Site, c.Compte.Email); err != nil {
 		echec(w, "récupération", err)

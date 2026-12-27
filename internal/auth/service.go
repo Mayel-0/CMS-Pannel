@@ -26,8 +26,11 @@ const (
 	lockout     = 15 * time.Minute
 	sessionTTL  = 8 * time.Hour
 	// confirmTTL : après un code, les actions sensibles (comptes, clés) restent permises ce temps-là.
-	confirmTTL = 15 * time.Minute
-	confirmGap = 20 * time.Second // entre deux codes de confirmation demandés depuis une session
+	confirmTTL  = 15 * time.Minute
+	confirmGap  = 20 * time.Second // entre deux codes de confirmation demandés depuis une session
+	maxCodes    = 10               // codes de connexion par compte et par heure : l'envoi d'emails n'est pas illimité
+	codeWindow  = time.Hour
+	maxSessions = 10 // sessions ouvertes par compte : la plus ancienne se ferme
 )
 
 // ErrBadCode : code faux, expiré ou inconnu (message unique, rien n'est révélé).
@@ -102,6 +105,7 @@ type Service struct {
 	sessions map[string]StoredSession // empreinte du jeton (sessionKey) -> session
 	confirms map[string]time.Time     // empreinte du jeton -> dernier code saisi (mémoire seulement)
 	asked    map[string]time.Time     // email -> dernière demande de confirmation
+	sent     map[string][]time.Time   // email -> codes envoyés depuis codeWindow
 }
 
 // NewService crée un service. now sert aux tests ; nil = horloge réelle.
@@ -120,6 +124,7 @@ func NewService(m Mailer, now func() time.Time) (*Service, error) {
 		sessions: map[string]StoredSession{},
 		confirms: map[string]time.Time{},
 		asked:    map[string]time.Time{},
+		sent:     map[string][]time.Time{},
 	}, nil
 }
 
@@ -208,6 +213,11 @@ func (s *Service) startCode(id Identity, usage string) (string, error) {
 		return "", ErrLocked
 	}
 	s.purge(now)
+	if len(s.sent[id.Email]) >= maxCodes {
+		s.mu.Unlock()
+		return "", ErrTooSoon
+	}
+	s.sent[id.Email] = append(s.sent[id.Email], now)
 	for k, p := range s.pending { // un seul code valide par compte
 		if p.identity.Email == id.Email {
 			delete(s.pending, k)
@@ -323,9 +333,26 @@ func (s *Service) openSession(id Identity, now time.Time) (Session, error) {
 			return Session{}, fmt.Errorf("enregistrement de la session : %w", err)
 		}
 	}
+	s.closeOldest(id.Email)
 	s.sessions[key] = stored
 	s.confirms[key] = now
 	return Session{Identity: id, Token: token, CSRF: csrfOf(token), expires: stored.Expires}, nil
+}
+
+// closeOldest garde au plus maxSessions sessions par compte. Le verrou doit être pris.
+func (s *Service) closeOldest(email string) {
+	n, oldest := 0, ""
+	for k, sess := range s.sessions {
+		if sess.Identity.Email != email {
+			continue
+		}
+		if n++; oldest == "" || sess.Expires.Before(s.sessions[oldest].Expires) {
+			oldest = k
+		}
+	}
+	if n >= maxSessions {
+		s.forget(oldest)
+	}
 }
 
 // Session renvoie la session liée à ce jeton de cookie, si elle est encore valide.
@@ -366,6 +393,14 @@ func (s *Service) purge(now time.Time) {
 	for k, t := range s.asked {
 		if now.After(t.Add(confirmGap)) {
 			delete(s.asked, k)
+		}
+	}
+	for k, l := range s.sent {
+		for len(l) > 0 && now.After(l[0].Add(codeWindow)) {
+			l = l[1:]
+		}
+		if s.sent[k] = l; len(l) == 0 {
+			delete(s.sent, k)
 		}
 	}
 	for k, sess := range s.sessions {

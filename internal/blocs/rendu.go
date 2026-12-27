@@ -45,6 +45,7 @@ var themes = map[string]theme{
 }
 
 var (
+	ligneVide    = regexp.MustCompile(`\n\s*\n`)
 	hexPattern   = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 	imagePattern = regexp.MustCompile(`^uploads/[a-z0-9][a-z0-9_-]{0,99}\.(jpg|jpeg|png)$`)
 	telPattern   = regexp.MustCompile(`^[+0-9 .()-]{3,30}$`)
@@ -215,7 +216,7 @@ func textes(v any) []string {
 // paragraphes : une ligne vide sépare deux paragraphes, un simple retour reste un retour.
 func paragraphes(v any) [][]string {
 	var out [][]string
-	for _, p := range regexp.MustCompile(`\n\s*\n`).Split(strings.ReplaceAll(texte(v), "\r\n", "\n"), -1) {
+	for _, p := range ligneVide.Split(strings.ReplaceAll(texte(v), "\r\n", "\n"), -1) {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, strings.Split(p, "\n"))
 		}
@@ -228,6 +229,8 @@ type entreeMenu struct {
 	URL    template.URL
 	Active bool
 }
+
+const maxBlocs = 200 // le schéma en accepte 80 ; un aperçu n'est pas validé
 
 type vue struct {
 	Page        Page
@@ -256,6 +259,9 @@ func rendre(nom string, m Manifeste, p Page, contenu, global map[string]any, op 
 	}
 	v := vue{Page: p, Site: global, Description: texte(contenu["description"]), Blocs: objets(contenu["blocs"]),
 		Accueil: template.URL(op.page("", "")), Style: template.URL(op.Racine + "style.css")} //nolint:gosec
+	if len(v.Blocs) > maxBlocs {
+		v.Blocs = v.Blocs[:maxBlocs]
+	}
 	nomSite := texte(global["nom"])
 	switch titre := texte(contenu["titre"]); {
 	case titre == "" || titre == nomSite:
