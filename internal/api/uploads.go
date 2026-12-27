@@ -67,8 +67,10 @@ func (h *handler) postUpload(w http.ResponseWriter, r *http.Request, st store.Co
 	case <-r.Context().Done():
 		return
 	}
-	data, ext, status, msg := cleanImage(raw)
-	<-decodages
+	data, ext, status, msg := func() ([]byte, string, int, string) {
+		defer func() { <-decodages }() // même si le décodage plante
+		return cleanImage(raw)
+	}()
 	if status != 0 {
 		writeError(w, status, msg)
 		return
