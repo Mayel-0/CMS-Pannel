@@ -6,7 +6,7 @@ Tests menés sur une copie locale du panel, avec un faux GitHub et des comptes j
 
 | N° | Défaut | Qui pouvait | Gravité | Correction |
 |---|---|---|---|---|
-| 1 | Page de 1 Mo remplie de `{}` : 12 s de calcul et 2,4 Go de mémoire | tout compte connecté qui modifie un site en blocs | critique | taille des listes et de la page bornée avant la vérification |
+| 1 | Page de 120 Ko remplie de `{}` : 537 Mo de mémoire. Six ensemble figent un serveur de 1 Go (mesuré sur la v1.6 dans une machine de test, plus lente que le vrai serveur et sans mémoire d'échange) | tout compte connecté qui modifie un site en blocs | critique | taille des listes et de la page bornée avant la vérification, une vérification à la fois |
 | 2 | Un nombre comme `1e999` faisait sauter tout le contrôle de coût des schémas | créateur, par import | haute | même lecture des nombres que la vérification, nombres hors limites refusés |
 | 3 | 100 000 nombres géants (`1e999999`) bloquaient le serveur | créateur | haute | idem |
 | 4 | 400 expressions régulières sur un long texte | créateur | haute | coût total calculé, renvois dépliés |
@@ -55,6 +55,22 @@ Tests menés sur une copie locale du panel, avec un faux GitHub et des comptes j
 - **Un site mis en ligne par l'administrateur peut changer ensuite.** Rendre public le site d'un créateur, c'est lui faire confiance : il peut modifier son texte après. Ne rendre publics que les sites de gens connus.
 - Un inconnu peut remplir les 100 places de sites, ou les 40 inscriptions par jour. Les comptes existants ne sont pas touchés ; l'administrateur ferme les inscriptions et supprime.
 - Les pixels d'une photo peuvent toujours porter un message codé : rien ne l'exécute, le type est imposé.
-- Pas testé : le vrai GitHub, et une attaque massive depuis des milliers d'adresses (c'est le rôle de Cloudflare).
+- Pas testé : le vrai GitHub (il faut un jeton), et une attaque massive depuis des milliers d'adresses (c'est le rôle de Cloudflare).
+
+## Mise en ligne répétée sur une vraie machine (28/12/2026)
+
+Machine virtuelle de 1 Go, noyau 6.8, vrais systemd, Nginx, pare-feu et SSH, avec le binaire v1.6 en ligne et une copie du site pilote. Différences avec le vrai serveur : Ubuntu 24.04 au lieu de 22.04, pas de conteneurs Docker, faux serveur d'email, dépôt Git local.
+
+| Essai | Résultat |
+|---|---|
+| `maj-cms-v17.sh` de la v1.6 à la v1.7, puis relancé une seconde fois | OK, comptes, clés et sites gardés |
+| Enregistrement par un client dans le service enfermé | commit poussé, pages refaites par Node, visibles en ligne |
+| Lecture des mots de passe système, des réglages, de la clé TLS, de Nginx ; écriture hors des dossiers ; métadonnées du cloud ; réseau privé | tout est refusé |
+| 48 pages piégées envoyées par 12 en parallèle | 112 Mo au plus, aucun redémarrage, le site voisin répond en 0,3 s (une requête piégée a reçu une erreur 502 après 30 s d'attente) |
+| 5 pannes provoquées : Node cassé, réseau coupé, mauvaise interface, binaire abîmé, Nginx arrêté | v1.6 remise ou gardée à chaque fois, comptes et droits intacts |
+| Base et sites effacés, puis restaurés depuis la sauvegarde | OK |
+| `durcir-serveur.sh`, puis redémarrage | port 8080 fermé, root refusé en SSH, tout repart seul |
+
+Défaut trouvé pendant ces essais et corrigé : `durcir-serveur.sh` enregistrait toutes les règles du pare-feu, y compris celles de Docker. Il ne retire plus que la règle 8080.
 
 Rejouer : `make test`, `make securite`.

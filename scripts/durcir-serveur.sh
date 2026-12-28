@@ -12,7 +12,9 @@ if grep -q -- '--dport 8080 -j ACCEPT' <<<"$(iptables -S INPUT)" && oui "1. Ferm
   cp -a /etc/iptables "/root/iptables-$(date +%Y%m%d-%H%M%S)" 2>/dev/null
   while iptables -D INPUT -p tcp -m tcp --dport 8080 -j ACCEPT 2>/dev/null; do :; done
   if curl -s -m 5 -o /dev/null http://127.0.0.1:8080/; then echo "   Nginx atteint toujours forum : bon."; fi
-  if command -v netfilter-persistent >/dev/null; then netfilter-persistent save; else echo "   À rendre permanent : apt install iptables-persistent"; fi
+  # Seule cette règle est retirée du fichier relu au démarrage : « netfilter-persistent save » y mettrait aussi celles de Docker.
+  R=/etc/iptables/rules.v4
+  if [ -f "$R" ]; then sed -i '/^-A INPUT .*--dport 8080 -j ACCEPT$/d' "$R" && iptables-restore --test <"$R" && echo "   Règle retirée aussi pour les prochains démarrages."; else echo "   $R absent : à rendre permanent à la main."; fi
   echo "   Pense aussi à retirer 8080 de la « Security List » dans la console Oracle."
 fi
 
