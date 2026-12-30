@@ -20,6 +20,7 @@ import (
 	"github.com/Mayel-0/CMS-Pannel/internal/coffre"
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
 	"github.com/Mayel-0/CMS-Pannel/internal/github"
+	"github.com/Mayel-0/CMS-Pannel/internal/sante"
 )
 
 // Limites borne ce qu'un compte inscrit seul peut occuper sur le serveur. 0 = sans limite.
@@ -50,7 +51,10 @@ type Config struct {
 	// Local : copie lancée sur un PC. Le premier inscrit en est le propriétaire.
 	Local bool
 	// Confirme dit si la personne a saisi un code il y a peu (auth.Handler.Confirmed). nil = jamais.
-	Confirme  func(r *http.Request) bool
+	Confirme func(r *http.Request) bool
+	// Appareils : preuve de l'appareil de la session (auth.Handler). nil = pas de verrou (tests, version locale).
+	Appareils PreuveAppareil
+	Sante     *sante.Service // posé par cmd/panel ; nil en local
 	GitHubAPI string         // vide = GitHub
 	Appareil  *github.Device // nil = pas de bouton « Se connecter avec GitHub »
 }
@@ -63,6 +67,7 @@ type Service struct {
 	tours     sync.Map      // email -> chan struct{} : une opération longue à la fois par compte
 	calculs   chan struct{} // aperçus, imports et exports en cours, tous comptes confondus
 	appareils appareils
+	defis     defis
 	// inscriptions borne les inscriptions traitées en arrière-plan.
 	inscriptions chan struct{}
 	now          func() time.Time
@@ -70,7 +75,7 @@ type Service struct {
 
 // New crée le service.
 func New(c Config) *Service {
-	return &Service{Config: c, now: time.Now, calculs: make(chan struct{}, 2), inscriptions: make(chan struct{}, 20), appareils: appareils{m: map[string]demandeAppareil{}}}
+	return &Service{Config: c, now: time.Now, calculs: make(chan struct{}, 2), inscriptions: make(chan struct{}, 20), appareils: appareils{m: map[string]demandeAppareil{}}, defis: defis{m: map[string]defi{}, vus: map[string]time.Time{}}}
 }
 
 // Cible est le site d'une requête, une fois le droit d'accès vérifié.
@@ -286,10 +291,18 @@ func (s *Service) Routes(mux *http.ServeMux, protect func(http.Handler) http.Han
 				repondre(w, http.StatusForbidden, map[string]string{"message": "Confirmez que c'est bien vous.", "besoin": "confirmation"})
 				return
 			}
+			if s.verrouille(r.Context(), acc.Email) && !s.Appareils.DeviceProven(r, preuveFraiche) {
+				repondre(w, http.StatusForbidden, map[string]string{"message": "Confirmez avec votre appareil.", "besoin": besoinAppareil})
+				return
+			}
 			f(w, r, acc)
 		}
 	}
 	priv("POST /api/moi/cle", compte(sensible(s.changerMaCle)))
+	priv("GET /api/appareils", admin(s.listeAppareils))
+	priv("POST /api/appareils", admin(sensible(s.ajouterAppareil)))
+	priv("POST "+routeDefi, compte(s.nouveauDefi))
+	priv("POST "+routeOuvrir, compte(s.ouvrirAppareil))
 	priv("GET /api/comptes", admin(s.comptes))
 	priv("POST /api/comptes", admin(sensible(s.creerCompte)))
 	priv("POST /api/comptes/code", admin(sensible(s.nouveauCode)))
@@ -297,6 +310,15 @@ func (s *Service) Routes(mux *http.ServeMux, protect func(http.Handler) http.Han
 	priv("POST /api/comptes/deconnecter", admin(sensible(s.deconnecterCompte)))
 	priv("POST /api/comptes/regler", admin(sensible(s.reglerCompte)))
 	priv("POST /api/comptes/supprimer", admin(sensible(s.supprimerUnCompte)))
+	priv("POST /api/moi/sessions/fermer", compte(sensible(s.fermerSessions)))
+	if s.Sante != nil {
+		priv("GET /api/sante", admin(s.sante))
+		priv("POST /api/sante/verifier", admin(s.verifierSante))
+		priv("PATCH /api/sante", admin(sensible(s.reglerSante)))
+		priv("POST /api/sante/email", admin(sensible(s.essaiEmail)))
+		priv("POST /api/sante/defi", admin(sensible(s.defiServeur)))
+		priv("POST /api/sante/agir", admin(sensible(s.agirServeur)))
+	}
 	priv("PATCH /api/reglages", admin(sensible(s.reglages)))
 }
 

@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -67,9 +68,20 @@ type banc struct {
 	gh    *faux.GitHub
 	data  string
 	suivi string // dossier du site de sites.yaml
+	// gardien : dossier du gardien d'essai ; decalage : heure avancée, en nanosecondes.
+	gardien  string
+	decalage *atomic.Int64
 }
 
+func (b *banc) avancer(d time.Duration) { b.decalage.Add(int64(d)) }
+
 func nouveauBanc(t *testing.T, local bool) *banc {
+	t.Helper()
+	return nouveauBancAvec(t, appConfig{local: local})
+}
+
+// nouveauBancAvec : le même, avec l'adresse publique, le gardien ou le verrou demandés.
+func nouveauBancAvec(t *testing.T, c appConfig) *banc {
 	t.Helper()
 	gh := faux.New(jetonTest, "testeur/vide")
 	srv := httptest.NewServer(gh)
@@ -87,12 +99,15 @@ func nouveauBanc(t *testing.T, local bool) *banc {
 		t.Fatal(err)
 	}
 	b := &boite{msgs: map[string][]string{}}
-	a, err := newApp(appConfig{reg: reg, db: filepath.Join(data, "accounts.db"), data: data, mailer: b, signup: true, local: local, githubAPI: srv.URL})
+	c.reg, c.db, c.data, c.mailer, c.signup, c.githubAPI, c.sansVeille = reg, filepath.Join(data, "accounts.db"), data, b, true, srv.URL, true
+	decalage := &atomic.Int64{}
+	c.now = func() time.Time { return time.Now().UTC().Add(time.Duration(decalage.Load())) }
+	a, err := newApp(c)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.close)
-	return &banc{t: t, app: a, boite: b, gh: gh, data: data, suivi: suivi}
+	return &banc{t: t, app: a, boite: b, gh: gh, data: data, suivi: suivi, decalage: decalage}
 }
 
 func ecrire(t *testing.T, root, p, data string) {
@@ -843,7 +858,7 @@ func TestServeurDemo(t *testing.T) {
 	if port == "" {
 		t.Skip("CMS_DEMO absent")
 	}
-	b := nouveauBanc(t, true)
+	b := bancDemo(t, port)
 	mux := http.NewServeMux()
 	mux.Handle("/", localOnly(b.app.handler))
 	mux.HandleFunc("GET /essai/email", func(w http.ResponseWriter, r *http.Request) {
@@ -851,6 +866,11 @@ func TestServeurDemo(t *testing.T) {
 	})
 	mux.HandleFunc("GET /essai/admin", func(w http.ResponseWriter, r *http.Request) {
 		_ = b.app.accts.SetRole(r.Context(), r.URL.Query().Get("a"), accounts.RoleAdmin)
+	})
+	mux.HandleFunc("GET /essai/approuver", func(w http.ResponseWriter, r *http.Request) { // ce que fait « cms-appareil » sur le serveur
+		if err := b.approuver(r.URL.Query().Get("e")); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
 	})
 	t.Fatal(http.ListenAndServe("127.0.0.1:"+port, mux))
 }

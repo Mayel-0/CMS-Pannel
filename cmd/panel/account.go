@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/Mayel-0/CMS-Pannel/internal/accounts"
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
@@ -13,6 +14,9 @@ import (
 // runAccount traite « panel account create|revoke|reissue|role ». Seul moyen de donner le rôle administrateur :
 // ni l'inscription ni l'écran « Comptes » ne le peuvent.
 func runAccount(args []string, out io.Writer) error {
+	if len(args) > 0 && strings.HasPrefix(args[0], "appareil") {
+		return runAppareils(args, out)
+	}
 	if len(args) == 0 || (args[0] != "create" && args[0] != "revoke" && args[0] != "reissue" && args[0] != "role") {
 		return fmt.Errorf("usage : panel account create|revoke|reissue|role -email … [-site …] [-role client|createur|admin]")
 	}

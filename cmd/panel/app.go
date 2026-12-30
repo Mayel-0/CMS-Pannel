@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/Mayel-0/CMS-Pannel/internal/accounts"
 	"github.com/Mayel-0/CMS-Pannel/internal/api"
@@ -14,10 +15,14 @@ import (
 	"github.com/Mayel-0/CMS-Pannel/internal/config"
 	"github.com/Mayel-0/CMS-Pannel/internal/github"
 	"github.com/Mayel-0/CMS-Pannel/internal/history"
+	"github.com/Mayel-0/CMS-Pannel/internal/sante"
 	"github.com/Mayel-0/CMS-Pannel/internal/store"
 	"github.com/Mayel-0/CMS-Pannel/internal/studio"
 	"github.com/Mayel-0/CMS-Pannel/internal/ui"
 )
+
+// version : écrite par le Makefile (-ldflags -X main.version=…).
+var version = "dev"
 
 const coffreFile = "coffre.key" // clé qui chiffre les jetons GitHub : à sauvegarder à part de la base
 
@@ -30,15 +35,24 @@ type appConfig struct {
 	local     bool
 	githubID  string
 	githubAPI string // tests
+	// verrouLocal : verrou d'appareil aussi en local (tests).
+	verrouLocal bool
+	now         func() time.Time // tests ; nil = horloge réelle
+	sansVeille  bool             // tests : pas de surveillance en fond
+	gardien     string           // prise du gardien du serveur (CMS_GARDIEN)
 }
 
 type app struct {
 	handler http.Handler
 	studio  *studio.Service
 	accts   *accounts.Store
+	fin     context.CancelFunc
 }
 
-func (a *app) close() { _ = a.accts.Close() }
+func (a *app) close() {
+	a.fin()
+	_ = a.accts.Close()
+}
 
 // newApp assemble le panel ; le serveur et la version locale ne diffèrent que par leur configuration.
 func newApp(c appConfig) (*app, error) {
@@ -67,7 +81,7 @@ func assemble(c appConfig, accts *accounts.Store) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	svc, err := auth.NewService(c.mailer, nil)
+	svc, err := auth.NewService(c.mailer, c.now)
 	if err != nil {
 		return nil, fmt.Errorf("authentification : %w", err)
 	}
@@ -81,12 +95,27 @@ func assemble(c appConfig, accts *accounts.Store) (*app, error) {
 	if c.local {
 		login.AllowLocalHTTP()
 	}
+	front, err := ui.Handler()
+	if err != nil {
+		return nil, fmt.Errorf("interface : %w", err)
+	}
 	conf := studio.Config{Comptes: accts, Registre: c.reg, Dossier: c.data, Coffre: coffreOuvert, Mailer: c.mailer,
 		URL: c.url, Confirme: login.Confirmed, Inscription: c.signup, Local: c.local, GitHubAPI: c.githubAPI}
 	if c.githubID != "" {
 		conf.Appareil = &github.Device{ClientID: c.githubID}
 	}
+	if !c.local || c.verrouLocal {
+		conf.Appareils = login
+	}
 	st := studio.New(conf)
+	login.SetGate(st.Verrou)
+	ctx, fin := context.WithCancel(context.Background())
+	if conf.Appareils != nil {
+		st.Sante = sante.New(sante.Config{Comptes: accts, Sites: st.SitesSuivis, Envoyer: st.PrevenirAdmins, Alertes: st.AlertesActives, Gardien: c.gardien, Version: version})
+		if !c.sansVeille {
+			go st.Sante.Veiller(ctx)
+		}
+	}
 
 	mux := http.NewServeMux()
 	login.Routes(mux)
@@ -120,13 +149,9 @@ func assemble(c appConfig, accts *accounts.Store) (*app, error) {
 		opts = append(opts, pub.option())
 	}
 	mux.Handle("/api/", login.Protect(api.New(resolve, opts...)))
-	front, err := ui.Handler()
-	if err != nil {
-		return nil, fmt.Errorf("interface : %w", err)
-	}
 	mux.Handle("/", front)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
-	return &app{handler: mux, studio: st, accts: accts}, nil
+	return &app{handler: mux, studio: st, accts: accts, fin: fin}, nil
 }

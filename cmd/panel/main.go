@@ -35,6 +35,12 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "gardien" {
+		if err := runGardien(os.Args[2:], os.Stdin, os.Stdout); err != nil {
+			log.Fatalf("gardien : %v", err)
+		}
+		return
+	}
 	configPath := flag.String("config", "sites.yaml", "chemin du fichier sites.yaml")
 	addr := flag.String("addr", "127.0.0.1:8080", "adresse d'écoute (derrière Nginx)")
 	dbPath := flag.String("db", "accounts.db", "chemin de la base SQLite des comptes")
@@ -51,6 +57,7 @@ func main() {
 	app, err := newApp(appConfig{
 		reg: reg, db: *dbPath, data: *dataDir, mailer: smtpFromEnv(),
 		url: os.Getenv("CMS_URL"), signup: os.Getenv("CMS_SIGNUP") == "1", githubID: os.Getenv("CMS_GITHUB_CLIENT_ID"),
+		gardien: os.Getenv("CMS_GARDIEN"),
 	})
 	if err != nil {
 		log.Fatal(err)

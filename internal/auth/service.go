@@ -104,6 +104,7 @@ type Service struct {
 	lockedTo map[string]time.Time     // email -> fin du blocage
 	sessions map[string]StoredSession // empreinte du jeton (sessionKey) -> session
 	confirms map[string]time.Time     // empreinte du jeton -> dernier code saisi (mémoire seulement)
+	devices  map[string]time.Time     // empreinte du jeton -> dernière preuve de l'appareil (mémoire seulement)
 	asked    map[string]time.Time     // email -> dernière demande de confirmation
 	sent     map[string][]time.Time   // email -> codes envoyés depuis codeWindow
 }
@@ -123,6 +124,7 @@ func NewService(m Mailer, now func() time.Time) (*Service, error) {
 		lockedTo: map[string]time.Time{},
 		sessions: map[string]StoredSession{},
 		confirms: map[string]time.Time{},
+		devices:  map[string]time.Time{},
 		asked:    map[string]time.Time{},
 		sent:     map[string][]time.Time{},
 	}, nil
@@ -177,6 +179,7 @@ func (s *Service) SetStore(st SessionStore) error {
 func (s *Service) forget(key string) {
 	delete(s.sessions, key)
 	delete(s.confirms, key)
+	delete(s.devices, key)
 	if s.store == nil {
 		return
 	}
@@ -293,6 +296,23 @@ func (s *Service) Confirmed(token string) bool {
 	defer s.mu.Unlock()
 	at, ok := s.confirms[sessionKey(token)]
 	return ok && s.now().Before(at.Add(confirmTTL))
+}
+
+// ProveDevice note que CETTE session vient de prouver son appareil (package appareil).
+func (s *Service) ProveDevice(token string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if key := sessionKey(token); s.sessions[key].Identity.Email != "" {
+		s.devices[key] = s.now()
+	}
+}
+
+// DeviceProven dit si l'appareil a été prouvé il y a moins de d dans cette session.
+func (s *Service) DeviceProven(token string, d time.Duration) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at, ok := s.devices[sessionKey(token)]
+	return ok && s.now().Before(at.Add(d))
 }
 
 // consume contrôle un code à usage unique. Le verrou doit être pris.

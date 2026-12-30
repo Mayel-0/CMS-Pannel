@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)
 CREATE TABLE IF NOT EXISTS signups (email TEXT NOT NULL, at INTEGER NOT NULL);`
 
 func createStudio(db *sql.DB) error {
-	if _, err := db.Exec(studioSchema); err != nil {
+	if _, err := db.Exec(studioSchema + appareilsSchema); err != nil {
 		return fmt.Errorf("création des tables des sites : %w", err)
 	}
 	return nil

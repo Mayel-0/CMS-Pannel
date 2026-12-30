@@ -38,6 +38,9 @@ func (s *Store) Delete(ctx context.Context, email string) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE email = ?`, email); err != nil {
 		return err
 	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM appareils WHERE email = ?`, email); err != nil {
+		return err
+	}
 	return s.DeleteGitHub(ctx, email)
 }
 

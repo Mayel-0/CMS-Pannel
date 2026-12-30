@@ -151,6 +151,10 @@ func (s *Service) moi(w http.ResponseWriter, r *http.Request, acc accounts.Accou
 	}
 	out["sites"], out["modeles"], out["designs"], out["limites"] = sites, blocs.Modeles, blocs.ModelesDesign, limitesDe(acc.Role)
 	out["github"] = map[string]any{"login": login, "appareil": s.Appareil != nil}
+	if acc.Role == accounts.RoleAdmin {
+		_, possible := s.partie()
+		out["sante"], out["verrou"] = s.Sante != nil, map[string]bool{"possible": possible, "actif": s.verrouille(r.Context(), acc.Email)}
+	}
 	repondre(w, http.StatusOK, out)
 }
 

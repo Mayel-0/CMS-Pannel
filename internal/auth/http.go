@@ -32,6 +32,24 @@ type Handler struct {
 	keys KeyAuthenticator
 	// insecure : cookie sans « Secure », seulement pour une copie locale en http://localhost (Safari le refuse sinon).
 	insecure bool
+	// verrou renvoie ce qui manque encore à une session valide (« appareil »), ou rien.
+	verrou func(r *http.Request, s Session) string
+}
+
+// SetGate ajoute une exigence à TOUTES les routes protégées. Elle est posée ici, au passage unique : une route ajoutée
+// plus tard est fermée par défaut.
+func (h *Handler) SetGate(f func(r *http.Request, s Session) string) { h.verrou = f }
+
+// ProveDevice et DeviceProven : preuve de l'appareil pour la session de la requête.
+func (h *Handler) ProveDevice(r *http.Request) {
+	if sess, ok := SessionFrom(r); ok {
+		h.svc.ProveDevice(sess.Token)
+	}
+}
+
+func (h *Handler) DeviceProven(r *http.Request, d time.Duration) bool {
+	sess, ok := SessionFrom(r)
+	return ok && h.svc.DeviceProven(sess.Token, d)
 }
 
 // AllowLocalHTTP autorise le cookie de session sans HTTPS. Réservé au mode local, qui n'écoute que sur la machine.
@@ -124,7 +142,14 @@ func (h *Handler) Protect(next http.Handler) http.Handler {
 			reply(w, http.StatusForbidden, "Requête refusée, rechargez la page.")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess)))
+		r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess))
+		if h.verrou != nil {
+			if besoin := h.verrou(r, sess); besoin != "" {
+				writeJSON(w, http.StatusForbidden, map[string]string{"message": "Confirmez avec votre appareil.", "besoin": besoin})
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 
