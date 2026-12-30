@@ -29,6 +29,8 @@ async function avecAppareil<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
+// Le serveur change le jeton de session à chaque preuve de l'appareil : le nouveau remplace celui que les écrans tiennent encore.
+let csrfNeuf = ''
 const GENERIC = 'Une erreur est survenue. Réessayez dans un instant.'
 
 async function post<T>(path: string, body: unknown, csrf?: string): Promise<T> {
@@ -37,7 +39,7 @@ async function post<T>(path: string, body: unknown, csrf?: string): Promise<T> {
     res = await fetch(path, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrfNeuf || csrf } : {}) },
       body: JSON.stringify(body),
     })
   } catch {
@@ -56,12 +58,12 @@ export const requestChallenge = (email: string) =>
 export const sendSignature = (email: string, nonce: string, signature: string) =>
   post<{ pending: string }>('/api/login', { email, nonce, signature })
 
-export const verifyCode = (pending: string, code: string) =>
-  post<Session>('/api/login/verify', { pending, code })
+export const verifyCode = (pending: string, code: string) => { csrfNeuf = ''; return post<Session>('/api/login/verify', { pending, code }) }
 
 export const logout = (csrf: string) => post<{ message: string }>('/api/logout', {}, csrf)
 
 export async function currentSession(): Promise<Session | null> {
+  csrfNeuf = ''
   try {
     const res = await fetch('/api/session', { credentials: 'same-origin' })
     return res.ok ? ((await res.json()) as Session) : null
@@ -107,7 +109,7 @@ async function sendUneFois<T>(method: string, path: string, body: BodyInit, csrf
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-Token': csrf },
+      headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-Token': csrfNeuf || csrf },
       body,
     })
   } catch {
@@ -211,7 +213,7 @@ export type AppareilVu = { nom: string; empreinte: string; synchro: boolean; cre
 export const getAppareils = () => get<{ possible: boolean; verrou: boolean; appareils: AppareilVu[] }>('/api/appareils')
 export const defiAppareil = (usage: 'ajouter' | 'ouvrir', csrf: string) => json<DefiAppareil>('POST', '/api/appareils/defi', csrf, { usage })
 export const ajouterAppareil = (nom: string, defi: string, preuve: Preuve, csrf: string) => json<{ empreinte: string }>('POST', '/api/appareils', csrf, { nom, defi, preuve })
-export const ouvrirAppareil = (defi: string, preuve: Preuve, csrf: string) => json<Message>('POST', '/api/appareils/ouvrir', csrf, { defi, preuve })
+export const ouvrirAppareil = (defi: string, preuve: Preuve, csrf: string) => json<{ csrf: string }>('POST', '/api/appareils/ouvrir', csrf, { defi, preuve }).then((r) => { csrfNeuf = r.csrf })
 export const fermerSessions = (csrf: string) => json<Message>('POST', '/api/moi/sessions/fermer', csrf)
 
 type Jauge = { pris: number; total: number }
@@ -226,6 +228,8 @@ export type Serveur = {
 }
 export type Sante = { problemes: Probleme[]; sites: SiteSuivi[]; serveur?: Serveur; relais: 'ok' | 'absent' | 'muet'; alertes: boolean; version: string; demarre: string }
 export const getSante = () => get<Sante>('/api/sante')
+/** Mise à jour en fond : ne réclame jamais l'appareil, la page garde ce qu'elle montre. */
+export const relireSante = () => getUneFois<Sante>('/api/sante')
 export const verifierSante = (csrf: string) => json<Sante>('POST', '/api/sante/verifier', csrf)
 export const reglerSante = (r: { alertes: boolean } | { ajouter: { nom: string; url: string } } | { retirer: string }, csrf: string) => json<Message>('PATCH', '/api/sante', csrf, r)
 export const essayerEmail = (csrf: string) => json<Message>('POST', '/api/sante/email', csrf)

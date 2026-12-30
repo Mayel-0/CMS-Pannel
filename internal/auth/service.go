@@ -298,13 +298,32 @@ func (s *Service) Confirmed(token string) bool {
 	return ok && s.now().Before(at.Add(confirmTTL))
 }
 
-// ProveDevice note que CETTE session vient de prouver son appareil (package appareil).
-func (s *Service) ProveDevice(token string) {
+// ProveDevice note que cette session vient de prouver son appareil (package appareil), et change son jeton : une copie
+// volée de l'ancien cookie s'éteint à chaque preuve, au lieu d'en profiter. La durée de la session ne change pas.
+func (s *Service) ProveDevice(token string) (Session, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if key := sessionKey(token); s.sessions[key].Identity.Email != "" {
-		s.devices[key] = s.now()
+	ancien := sessionKey(token)
+	sess, ok := s.sessions[ancien]
+	if !ok {
+		return Session{}, ErrBadCode
 	}
+	neuf, err := randomToken()
+	if err != nil {
+		return Session{}, err
+	}
+	key := sessionKey(neuf)
+	if s.store != nil {
+		if err := s.store.PutSession(key, sess); err != nil {
+			return Session{}, fmt.Errorf("enregistrement de la session : %w", err)
+		}
+	}
+	s.sessions[key], s.devices[key] = sess, s.now()
+	if at, ok := s.confirms[ancien]; ok {
+		s.confirms[key] = at
+	}
+	s.forget(ancien)
+	return Session{Identity: sess.Identity, Token: neuf, CSRF: csrfOf(neuf), expires: sess.Expires}, nil
 }
 
 // DeviceProven dit si l'appareil a été prouvé il y a moins de d dans cette session.

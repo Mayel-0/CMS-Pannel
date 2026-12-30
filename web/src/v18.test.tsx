@@ -1,15 +1,18 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getAppareils, getSante } from './api'
 import { alleger, Apparence } from './Apparence'
 import { blocsDe, nouveauBloc, resume, typesDe } from './blocs'
 import { contraste, DesignContext, soucis, surCouleur, type Design } from './design'
 import { DesignEditor } from './DesignEditor'
 import { appliquer, effacer, etat, longueur, mot, remplacer, texteBrut, versParagraphes, versValeur } from './riche'
 import { countChanges } from './usePage'
+import { duree, resumeHeures, taille } from './Sante'
 import type { Schema } from './schema'
+import { VerrouAppareil } from './VerrouAppareil'
 
 const lireSchema = (n: string) => JSON.parse(readFileSync(`../internal/blocs/assets/${n}.schema.json`, 'utf8')) as Schema
 const page = lireSchema('page'), theme = lireSchema('theme')
@@ -120,5 +123,31 @@ describe('style d’un bloc', () => {
     expect(alleger({ a: { b: null } })).toBeUndefined()
     expect(countChanges({ x: 1 }, { x: 1, apparence: { fond: 'doux' } })).toBe(1)
     expect(blocsDe({ blocs: [{ type: 'texte', id: 'b1' }, 4] })).toHaveLength(1)
+  })
+})
+
+describe('santé', () => {
+  it('durées, tailles et résumé des 24 heures se lisent en clair', () => {
+    expect([duree(30), duree(7200), duree(90000), duree(900000)]).toEqual(['1 min', '2 h', '1 jour', '10 jours'])
+    expect([taille(3 * 2 ** 30), taille(5 * 2 ** 20)]).toEqual(['3 Go', '5 Mo'])
+    expect(resumeHeures(Array(24).fill(-1))).toBe('pas encore de mesure')
+    expect(resumeHeures([100, 100, -1])).toBe('toujours en ligne')
+    expect(resumeHeures([100, 50, 0])).toBe('coupures pendant 2 heures')
+  })
+})
+
+describe('verrou d’appareil', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('deux appels bloqués, une seule fenêtre ; abandonner refuse sans boucler', async () => {
+    const appels: string[] = []
+    vi.stubGlobal('fetch', vi.fn((url: string) => { appels.push(url); return Promise.resolve(new Response(JSON.stringify({ message: 'x', besoin: 'appareil' }), { status: 403 })) }))
+    render(<VerrouAppareil csrf="c" />)
+    const a = getSante().catch((e: Error) => e), b = getAppareils().catch((e: Error) => e)
+    expect(await screen.findAllByRole('dialog')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Pas maintenant' }))
+    expect(await a).toBeInstanceOf(Error)
+    expect(await b).toBeInstanceOf(Error)
+    expect(appels).toEqual(['/api/sante', '/api/appareils'])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

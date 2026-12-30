@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { delierGitHub, lierGitHub, recupererGitHub, reglerSite, supprimerSite, urlExport, type Moi, type SiteVu } from './api'
+import { delierGitHub, getMoi, lierGitHub, recupererGitHub, reglerSite, supprimerSite, urlExport, type Moi, type SiteVu } from './api'
 import { ChoixDepot, depotChoisi, type Depot } from './ChoixDepot'
 import { ConnexionGitHub } from './ConnexionGitHub'
 import { Confirmer, Dialogue } from './Dialogue'
@@ -76,7 +76,7 @@ export function ReglagesSite({ site, moi, csrf, onFermer, onChange, onGitHub }: 
         <section>
           <h3>Copie du site</h3>
           <p className="champ__aide">{site.constructeur ? 'Les pages HTML, les photos et les textes, dans une archive .zip.' : 'Les textes et les photos, dans une archive .zip.'}</p>
-          <a className="bouton-clair" href={urlExport(site.id)} download><Icone nom="telecharger" />Télécharger le site</a>
+          <a className="bouton-clair" href={urlExport(site.id)} download onClick={(e) => { e.preventDefault(); void getMoi().then(() => window.location.assign(urlExport(site.id))).catch(() => undefined) }}><Icone nom="telecharger" />Télécharger le site</a>
         </section>
 
         <section>

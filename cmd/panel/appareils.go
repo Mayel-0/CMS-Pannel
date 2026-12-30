@@ -30,12 +30,12 @@ func runAppareils(args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		for _, a := range l {
+		for _, a := range l { // %q : un nom piégé ne peut pas réécrire l'écran du terminal
 			etat := "EN ATTENTE"
 			if a.Approuve != nil {
 				etat = "approuvé"
 			}
-			fmt.Fprintf(out, "%s  %-10s  %s  %s\n", a.Empreinte, etat, a.Email, a.Nom)
+			fmt.Fprintf(out, "%q  %-10s  %q  %q\n", a.Empreinte, etat, a.Email, a.Nom)
 		}
 		if len(l) == 0 {
 			fmt.Fprintln(out, "Aucun appareil : les comptes ne sont pas verrouillés.")
@@ -53,12 +53,12 @@ func runAppareils(args []string, out io.Writer) error {
 		if err := store.ApprouverAppareil(ctx, a); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "« %s » est admis pour %s. Ses sessions sont fermées : reconnectez-vous depuis cet appareil.\n", a.Nom, a.Email)
+		fmt.Fprintf(out, "%q est admis pour %q. Ses sessions sont fermées : reconnectez-vous depuis cet appareil.\n", a.Nom, a.Email)
 	case "appareil-retirer":
 		if err := store.RetirerAppareil(ctx, a); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "« %s » n'est plus admis pour %s.\n", a.Nom, a.Email)
+		fmt.Fprintf(out, "%q n'est plus admis pour %q.\n", a.Nom, a.Email)
 	default:
 		return fmt.Errorf("commande inconnue : %s", args[0])
 	}

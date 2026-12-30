@@ -628,9 +628,9 @@ func (s *Service) public(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case chemin == "style.css":
 		feuille(blocs.CSS(design))
-	case strings.HasPrefix(chemin, blocs.StylesPage):
+	case strings.HasPrefix(chemin, blocs.StylesPage) && strings.HasSuffix(chemin, ".css"):
 		p, ok := m.Page(strings.TrimSuffix(strings.TrimPrefix(chemin, blocs.StylesPage), ".css"))
-		if !ok || !p.Blocs || !strings.HasSuffix(chemin, ".css") {
+		if !ok || !p.Blocs {
 			http.NotFound(w, r)
 			return
 		}

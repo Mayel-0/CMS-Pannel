@@ -31,7 +31,8 @@ const (
 
 // PreuveAppareil est tenue par auth.Handler, avec les sessions.
 type PreuveAppareil interface {
-	ProveDevice(r *http.Request)
+	// ProveDevice change le cookie de session et renvoie le nouveau jeton CSRF.
+	ProveDevice(w http.ResponseWriter, r *http.Request) (csrf string, err error)
 	DeviceProven(r *http.Request, d time.Duration) bool
 }
 
@@ -256,8 +257,12 @@ func (s *Service) ouvrirAppareil(w http.ResponseWriter, r *http.Request, acc acc
 			echec(w, "appareil", err)
 			return
 		}
-		s.Appareils.ProveDevice(r)
-		repondre(w, http.StatusOK, map[string]string{"message": "Appareil reconnu."})
+		csrf, err := s.Appareils.ProveDevice(w, r)
+		if err != nil {
+			echec(w, "appareil", err)
+			return
+		}
+		repondre(w, http.StatusOK, map[string]string{"message": "Appareil reconnu.", "csrf": csrf})
 		return
 	}
 	log.Printf("studio : appareil refusé pour %s", acc.Email)

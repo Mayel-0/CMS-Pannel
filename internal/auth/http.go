@@ -41,10 +41,22 @@ type Handler struct {
 func (h *Handler) SetGate(f func(r *http.Request, s Session) string) { h.verrou = f }
 
 // ProveDevice et DeviceProven : preuve de l'appareil pour la session de la requête.
-func (h *Handler) ProveDevice(r *http.Request) {
-	if sess, ok := SessionFrom(r); ok {
-		h.svc.ProveDevice(sess.Token)
+func (h *Handler) ProveDevice(w http.ResponseWriter, r *http.Request) (csrf string, err error) {
+	sess, _ := SessionFrom(r)
+	neuve, err := h.svc.ProveDevice(sess.Token)
+	if err != nil {
+		return "", err
 	}
+	h.setCookie(w, neuve.Token, time.Until(neuve.expires))
+	return neuve.CSRF, nil
+}
+
+func (h *Handler) setCookie(w http.ResponseWriter, token string, duree time.Duration) {
+	http.SetCookie(w, &http.Cookie{
+		Name: h.cookie(), Value: token, Path: "/",
+		MaxAge:   int(duree / time.Second),
+		HttpOnly: true, Secure: !h.insecure, SameSite: http.SameSiteStrictMode,
+	})
 }
 
 func (h *Handler) DeviceProven(r *http.Request, d time.Duration) bool {
@@ -214,11 +226,7 @@ func (h *Handler) verify(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(w, "ouverture de session", err)
 	default:
-		http.SetCookie(w, &http.Cookie{
-			Name: h.cookie(), Value: sess.Token, Path: "/",
-			MaxAge:   int(sessionTTL / time.Second),
-			HttpOnly: true, Secure: !h.insecure, SameSite: http.SameSiteStrictMode,
-		})
+		h.setCookie(w, sess.Token, sessionTTL)
 		writeJSON(w, http.StatusOK, map[string]string{"csrf": sess.CSRF, "email": sess.Identity.Email})
 	}
 }

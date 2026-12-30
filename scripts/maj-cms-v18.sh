@@ -36,27 +36,31 @@ cp -a "$BIN" "$B/cms-panel"
 cp -a "$ENV_FILE" "$B/cms-panel.env"
 [ ! -f "$DROP" ] || cp -a "$DROP" "$B/durcissement.conf"
 
+COPIE=0
 rollback() {
   trap - ERR
+  trap '' INT TERM HUP # plus rien ne l'interrompt, même une connexion coupée
   echo "ÉCHEC : retour arrière depuis $B"
   systemctl stop cms-panel || true
   cp -a "$B/cms-panel" "$BIN"
   cp -a "$B/cms-panel.env" "$ENV_FILE"
   if [ -f "$B/durcissement.conf" ]; then cp -a "$B/durcissement.conf" "$DROP"; else rm -f "$DROP"; fi
   systemctl daemon-reload || true
-  if [ -f "$B/accounts.db" ]; then
+  if [ "$COPIE" = 1 ]; then # une copie incomplète (disque plein) ne remplace jamais la base
     rm -f "$DB-wal" "$DB-shm"
     for s in "" -wal -shm; do [ ! -e "$B/accounts.db$s" ] || cp -a "$B/accounts.db$s" "$DB$s"; done
   fi
   systemctl start cms-panel || true
   exit 1
 }
-trap rollback ERR
+trap rollback ERR INT TERM HUP
 
 # --- 1. Panel arrêté proprement (il finit les enregistrements en cours), copie de la base
 systemctl stop cms-panel
 for s in "" -wal -shm; do [ ! -e "$DB$s" ] || cp -a "$DB$s" "$B/accounts.db$s"; done
 chmod 600 "$B"/accounts.db*
+cmp -s "$DB" "$B/accounts.db"
+COPIE=1
 AVANT=$(fingerprint)
 
 # --- 2. Réglages : ajoutés seulement s'ils manquent (le fichier garde ses droits et ses secrets)
@@ -101,7 +105,7 @@ curl -fsSk --max-time 10 --resolve "$SITE:443:127.0.0.1" "https://$SITE/" >/dev/
 if grep -qi -E 'panic|fatal' <<<"$(journalctl -u cms-panel --since "-60s" --no-pager)"; then echo "Erreur dans le journal"; false; fi
 
 # --- 6. Sauvegarde chaque nuit, et une première tout de suite (un échec ici ne remet pas l'ancien panel : il marche)
-trap - ERR
+trap - ERR INT TERM HUP
 if install -o root -g root -m 755 "$D/cms-sauvegarde.sh" /usr/local/sbin/cms-sauvegarde &&
   printf '[Unit]\nDescription=Sauvegarde du CMS\n[Service]\nType=oneshot\nExecStart=/usr/local/sbin/cms-sauvegarde\nNice=15\nIOSchedulingClass=idle\n' >/etc/systemd/system/cms-sauvegarde.service &&
   printf '[Unit]\nDescription=Sauvegarde du CMS chaque nuit\n[Timer]\nOnCalendar=*-*-* 02:40:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >/etc/systemd/system/cms-sauvegarde.timer &&
@@ -114,10 +118,12 @@ gardien() {
   # Conteneurs qu'on pourra relancer depuis le panel : tous sauf les bases de données. Liste à corriger dans ce fichier si besoin.
   if [ ! -f /etc/cms-gardien.json ]; then
     { command -v docker >/dev/null && docker ps -a --format '{{.Names}}' || true; } | URL="$URL" python3 -c '
-import json, os, re, sys
+import json, os, re, subprocess, sys
 noms = [n for n in sys.stdin.read().split() if not re.search(r"(^|[-_])(db|postgres(ql)?|mysql|mariadb|mongo(db)?|redis)([-_0-9]|$)", n, re.I)]
 print(json.dumps({"url": os.environ["URL"], "utilisateur": "cms", "conteneurs": sorted(noms),
-  "services": ["cms-panel", "nginx", "docker", "ssh", "cms-gardien", "fail2ban", "postgresql"], "sauvegardes": "/var/backups/cms"}, indent=2))' >/etc/cms-gardien.json || return 1
+  # Seulement ceux qui tournent aujourd'\''hui : un service arrêté exprès ne doit pas alerter.
+  "services": ["cms-panel", "cms-gardien"] + [s for s in ("nginx", "docker", "ssh", "fail2ban", "postgresql", "cron")
+    if subprocess.run(["systemctl", "is-active", "--quiet", s]).returncode == 0], "sauvegardes": "/var/backups/cms"}, indent=2))' >/etc/cms-gardien.json || return 1
   fi
   chown root:root /etc/cms-gardien.json && chmod 600 /etc/cms-gardien.json &&
     systemctl daemon-reload && systemctl enable --quiet cms-gardien.socket cms-gardien.service && systemctl stop cms-gardien.service cms-gardien.socket &&

@@ -367,7 +367,11 @@ func (g *Gardien) agir(ctx context.Context, a attente) (message, texte string, e
 		}()
 		return "Le CMS redémarre. Il revient dans quelques secondes.", "", nil
 	case RelancerNginx:
-		return "Nginx a relu sa configuration.", "", g.sys.Recharger(ctx, "nginx.service")
+		if err := g.sys.Recharger(ctx, "nginx.service"); err != nil {
+			log.Printf("gardien : %v", err)
+			return "", "", refus{http.StatusConflict, "Nginx refuse sa nouvelle configuration et garde l'ancienne : rien n'est coupé. Dans le terminal : sudo nginx -t"}
+		}
+		return "Nginx a relu sa configuration.", "", nil
 	case Conteneur:
 		return "« " + a.cible + " » est relancé.", "", g.sys.RelancerConteneur(ctx, a.cible)
 	case MisesAJour:
@@ -385,12 +389,17 @@ func (g *Gardien) agir(ctx context.Context, a attente) (message, texte string, e
 	return "", "", refus{http.StatusForbidden, "Geste inconnu."}
 }
 
-var secret = regexp.MustCompile(`(?i)((?:pass(?:word|wd)?|mot[ _-]?de[ _-]?passe|secret|token|jeton|api[_-]?key|authorization|cookie|bearer|code(?: de)?(?: connexion| confirmation| d'activation)?)["']?\s*[:= ]\s*["']?(?:bearer |basic )?)[^\s"',;]{4,}`)
-var dansURL = regexp.MustCompile(`(://[^/\s:@]*:)[^@\s/]+@`)
+var (
+	secret  = regexp.MustCompile(`(?i)((?:pass(?:word|wd|phrase)?|pwd|mot[ _-]?de[ _-]?passe|secret|token|jeton|key|authorization|bearer|code(?: de)?(?: connexion| confirmation| d'activation)?)[\w-]*["']?\s*[:= ]\s*["']?(?:bearer |basic )?)[^\s"',;]{4,}`)
+	cookies = regexp.MustCompile(`(?im)((?:set-)?cookie["']?\s*[:=]).*$`)
+	prefixe = regexp.MustCompile(`\b(?:gh[pousr]_|github_pat_|sk-|xox[abpr]-|AKIA|eyJ)[\w.-]{8,}`)
+	dansURL = regexp.MustCompile(`(://[^/\s:@]*:)\S*@`)
+)
 
 // Masquer cache ce qui ressemble à un secret dans un journal.
 func Masquer(s string) string {
-	return dansURL.ReplaceAllString(secret.ReplaceAllString(s, "${1}[masqué]"), "${1}[masqué]@")
+	s = cookies.ReplaceAllString(dansURL.ReplaceAllString(s, "${1}[masqué]@"), "${1} [masqué]")
+	return secret.ReplaceAllString(prefixe.ReplaceAllString(s, "[masqué]"), "${1}[masqué]")
 }
 
 // Routes : trois, et c'est tout.

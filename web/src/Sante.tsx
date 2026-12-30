@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { agirServeur, defiServeur, essayerEmail, getSante, reglerSante, verifierSante, type Moi, type Probleme, type Sante as Etat, type Serveur, type SiteSuivi } from './api'
+import { agirServeur, defiServeur, essayerEmail, getSante, reglerSante, relireSante, verifierSante, type Moi, type Probleme, type Sante as Etat, type Serveur, type SiteSuivi } from './api'
 import { useConfirmation } from './Confirmation'
 import { Confirmer, Dialogue } from './Dialogue'
 import { Icone, type NomIcone } from './icones'
@@ -43,7 +43,7 @@ export function Sante({ moi, csrf, onRetour }: Props) {
   const charger = useCallback(() => getSante().then(setE).catch((x) => setErreur(messageOf(x))), [])
   useEffect(() => {
     void charger()
-    const t = setInterval(() => { if (document.visibilityState === 'visible') getSante().then(setE).catch(() => undefined) }, RAFRAICHIR)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') relireSante().then(setE).catch(() => undefined) }, RAFRAICHIR)
     return () => clearInterval(t)
   }, [charger])
 

@@ -32,6 +32,7 @@ const (
 	maxPage      = 256 << 10
 	rappel       = 24 * time.Hour // un problème qui dure est rappelé une fois par jour
 	etatPerime   = 5 * time.Minute
+	reprise      = 12 * time.Minute // après un démarrage, le temps de revoir chaque site deux fois : rien n'est dit « réglé » avant
 	reglageEnvoi = "sante.envois"
 	agent        = "Etabli-sante/1.8 (surveillance de ses propres sites)"
 )
@@ -108,7 +109,8 @@ type Service struct {
 
 type envoi struct {
 	Titre  string    `json:"titre"`
-	Vu     int       `json:"-"`
+	Vu     int       `json:"-"` // passages de suite où il est là
+	Absent int       `json:"-"` // passages de suite où il n'y est plus
 	Envoye time.Time `json:"envoye"`
 }
 
@@ -301,6 +303,9 @@ func (s *Service) voir(ctx context.Context, site Site) {
 			}
 		}
 	}
+	if ctx.Err() != nil {
+		return // vérification abandonnée (page quittée, panel qui s'arrête) : le site n'y est pour rien
+	}
 	fin := s.now().UTC()
 	v.Vu, v.MS = &fin, int(fin.Sub(debut).Milliseconds())
 	v.OK = err == nil && v.Code < 400
@@ -404,7 +409,8 @@ func (s *Service) problemes() []Probleme {
 			out = append(out, Probleme{Cle: "site " + u, Grave: true, Titre: "« " + v.Nom + " » est en panne", Quoi: v.Erreur + " Regardez d'abord s'il tourne, plus bas, puis relancez-le."})
 		case v.OK && v.MS > lent:
 			out = append(out, Probleme{Cle: "lent " + u, Titre: "« " + v.Nom + " » est lent", Quoi: fmt.Sprintf("%.1f secondes pour répondre.", float64(v.MS)/1000)})
-		case v.Certif != nil && jours(*v.Certif, now) < 7:
+		}
+		if v := s.vus[u]; v.Certif != nil && jours(*v.Certif, now) < 7 {
 			out = append(out, Probleme{Cle: "https " + u, Grave: true, Titre: "Le HTTPS de « " + v.Nom + " » expire bientôt", Quoi: fmt.Sprintf("Il reste %d jours.", jours(*v.Certif, now))})
 		}
 	}
@@ -464,60 +470,86 @@ func (s *Service) problemes() []Probleme {
 	return out
 }
 
-// prevenir envoie un email par problème grave confirmé (deux passages de suite), un rappel par jour, et la fin.
+// duSite : problème vu par le panel lui-même. Les autres viennent du gardien, et ne bougent plus tant qu'il se tait.
+func duSite(cle string) bool {
+	return cle == "gardien" || strings.HasPrefix(cle, "site ") || strings.HasPrefix(cle, "lent ") || strings.HasPrefix(cle, "https ")
+}
+
+// prevenir envoie un email par problème grave confirmé (deux passages de suite), un rappel par jour, et la fin. Rien n'est
+// tenu pour envoyé avant de l'être : si l'email ne part pas, il repart au passage suivant.
 func (s *Service) prevenir(ctx context.Context) {
-	actif := s.Alertes(ctx)
+	if !s.Alertes(ctx) {
+		return
+	}
+	var neufs, finis []string // clés
+	textes := map[string]string{}
 	s.mu.Lock()
-	now, vus := s.now().UTC(), map[string]bool{}
-	var neufs, finis []string
+	now, vus, muet := s.now().UTC(), map[string]bool{}, false
 	for _, p := range s.problemes() {
 		if !p.Grave {
 			continue
 		}
-		vus[p.Cle] = true
+		vus[p.Cle], muet = true, muet || p.Cle == "gardien"
 		x := s.suivi[p.Cle]
 		if x == nil {
 			x = &envoi{}
 			s.suivi[p.Cle] = x
 		}
-		x.Titre, x.Vu = p.Titre, x.Vu+1
+		x.Titre, x.Vu, x.Absent = p.Titre, x.Vu+1, 0
 		if x.Vu >= 2 && now.Sub(x.Envoye) > rappel {
-			x.Envoye = now
-			neufs = append(neufs, p.Titre+"\n"+p.Quoi)
+			neufs, textes[p.Cle] = append(neufs, p.Cle), p.Titre+"\n"+p.Quoi
 		}
 	}
 	for k, x := range s.suivi {
-		if !vus[k] {
-			if !x.Envoye.IsZero() {
-				finis = append(finis, x.Titre)
-			}
+		if vus[k] || (muet && !duSite(k)) {
+			continue
+		}
+		x.Vu, x.Absent = 0, x.Absent+1
+		switch {
+		case x.Envoye.IsZero():
 			delete(s.suivi, k)
+		case x.Absent >= 2 && now.Sub(s.demarre) > reprise:
+			finis, textes[k] = append(finis, k), x.Titre
 		}
 	}
-	raw, _ := json.Marshal(s.suivi)
 	s.mu.Unlock()
 	if len(neufs) == 0 && len(finis) == 0 {
 		return
 	}
-	if err := s.Comptes.SetSetting(ctx, reglageEnvoi, string(raw)); err != nil {
-		log.Printf("santé : %v", err)
-	}
-	if !actif {
-		return
-	}
 	slices.Sort(finis)
-	sujet, texte := "Réglé : ", ""
+	sujet, texte := "", ""
 	if len(neufs) > 0 {
-		premier, _, _ := strings.Cut(neufs[0], "\n")
+		premier, _, _ := strings.Cut(textes[neufs[0]], "\n")
 		sujet = "À regarder : " + premier
-		texte = strings.Join(neufs, "\n\n") + "\n\n"
+		for _, k := range neufs {
+			texte += textes[k] + "\n\n"
+		}
 	} else {
-		sujet += finis[0]
+		sujet = "Réglé : " + textes[finis[0]]
 	}
 	if len(finis) > 0 {
-		texte += "C'est réglé :\n- " + strings.Join(finis, "\n- ") + "\n\n"
+		texte += "C'est réglé :\n"
+		for _, k := range finis {
+			texte += "- " + textes[k] + "\n"
+		}
+		texte += "\n"
 	}
 	if err := s.Envoyer(sujet, texte+"Le détail est sur la page « Santé » du panel. Les alertes s'y coupent aussi.\n"); err != nil {
-		log.Printf("santé : alerte non envoyée : %v", err)
+		log.Printf("santé : alerte non envoyée, nouvel essai dans une minute : %v", err)
+		return
+	}
+	s.mu.Lock()
+	for _, k := range neufs {
+		if x := s.suivi[k]; x != nil {
+			x.Envoye = now
+		}
+	}
+	for _, k := range finis {
+		delete(s.suivi, k)
+	}
+	raw, _ := json.Marshal(s.suivi)
+	s.mu.Unlock()
+	if err := s.Comptes.SetSetting(ctx, reglageEnvoi, string(raw)); err != nil {
+		log.Printf("santé : %v", err)
 	}
 }

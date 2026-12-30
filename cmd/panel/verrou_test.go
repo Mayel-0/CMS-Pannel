@@ -142,7 +142,32 @@ func (c *client) ajouter(a *faux.Appareil, nom string) string {
 func (c *client) ouvrir(a *faux.Appareil) *httptest.ResponseRecorder {
 	c.b.t.Helper()
 	d := c.ok("POST", "/api/appareils/defi", map[string]string{"usage": "ouvrir"})["defi"].(string)
-	return c.appel("POST", "/api/appareils/ouvrir", map[string]any{"defi": d, "preuve": a.Signer(d)})
+	rec := c.appel("POST", "/api/appareils/ouvrir", map[string]any{"defi": d, "preuve": a.Signer(d)})
+	if rec.Code == 200 { // la preuve change le cookie et le jeton CSRF, comme dans un navigateur
+		var out struct{ CSRF string }
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		c.csrf, c.cookie = out.CSRF, strings.SplitN(rec.Header().Get("Set-Cookie"), ";", 2)[0]
+	}
+	return rec
+}
+
+// Un cookie copié s'éteint dès que le vrai propriétaire repose son doigt ; il ne profite pas de sa preuve.
+func TestCookieVoleSEteint(t *testing.T) {
+	b, _ := bancVerrou(t)
+	admin, mac := b.verrouiller()
+	copie := *admin
+	copie.ok("GET", "/api/moi", nil) // pendant l'heure en cours, une copie parfaite du navigateur passe
+	b.avancer(61 * time.Minute)
+	copie.refuse(403, "GET", "/api/moi", nil)
+	if rec := admin.ouvrir(mac); rec.Code != 200 {
+		t.Fatal(rec.Body)
+	}
+	copie.refuse(401, "GET", "/api/moi", nil)
+	copie.refuse(401, "GET", "/api/session", nil)
+	admin.ok("GET", "/api/moi", nil)
+	admin.site("Après") // le nouveau jeton CSRF marche
+	b.avancer(8 * time.Hour)
+	admin.refuse(401, "GET", "/api/session", nil) // la durée totale n'est pas prolongée
 }
 
 // verrouiller donne un administrateur dont le Mac est approuvé, et dont la session vient de le prouver.
@@ -413,7 +438,7 @@ func TestCommandesAppareils(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !strings.Contains(out.String(), "EN ATTENTE") || !strings.Contains(out.String(), "est admis pour mael@test.fr") {
+	if !strings.Contains(out.String(), "EN ATTENTE") || !strings.Contains(out.String(), "est admis pour \"mael@test.fr\"") {
 		t.Error(out.String())
 	}
 	admin.connecter()

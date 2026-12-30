@@ -7,12 +7,14 @@ BASE=/var/lib/cms
 DEST=${DEST:-/var/backups/cms}
 JOURS=${JOURS:-14}
 install -d -m 700 "$DEST"
-T=$(mktemp -d "$BASE/.sauvegarde-XXXXXX")
+# Dossier de passage hors de portée du panel : dans un dossier à lui, il pourrait y glisser un lien vers un fichier de root.
+T=$(mktemp -d /var/tmp/cms-sauvegarde-XXXXXX)
 trap 'rm -rf "$T"' EXIT
-chown cms:cms "$T"
-runuser -u cms -- /usr/local/bin/cms-panel sauvegarde -db "$BASE/accounts.db" -vers "$T/accounts.db"
+chmod 711 "$T"
+install -d -o cms -g cms -m 700 "$T/base"
+runuser -u cms -- /usr/local/bin/cms-panel sauvegarde -db "$BASE/accounts.db" -vers "$T/base/accounts.db"
 F="$DEST/cms-$(date +%Y%m%d-%H%M%S).tar.gz"
-A=(-C "$T" accounts.db -C "$BASE" sites.yaml)
+A=(-C "$T/base" accounts.db -C "$BASE" sites.yaml)
 for d in sites versions; do [ ! -d "$BASE/$d" ] || A+=("$d"); done
 for d in /var/www/crousty-pizza/content /var/www/crousty-pizza/uploads; do [ ! -d "$d" ] || A+=(-C / "${d#/}"); done
 for f in /etc/cms-gardien.json /var/lib/cms-gardien/appareils.json; do [ ! -f "$f" ] || A+=(-C / "${f#/}"); done

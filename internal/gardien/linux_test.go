@@ -29,7 +29,7 @@ func TestDemeler(t *testing.T) {
 }
 
 func TestMasquer(t *testing.T) {
-	for _, s := range []string{"password=abcd1234", `"token": "abcd1234"`, "Authorization: Bearer abcd1234", "postgres://u:abcd1234@h/db", "SMTP_PASSWORD=abcd1234", "mot de passe : abcd1234", "Cookie: abcd1234"} {
+	for _, s := range []string{"password=abcd1234", `"token": "abcd1234"`, "Authorization: Bearer abcd1234", "postgres://u:abcd1234@h/db", "SMTP_PASSWORD=abcd1234", "mot de passe : abcd1234", "Cookie: a=1; b=abcd1234", "SECRET_KEY=abcd1234", "AWS_SECRET_ACCESS_KEY=abcd1234", "private_key=abcd1234", "pwd=abcd1234", "vu ghp_abcd1234abcd", "redis://u:x@abcd1234@h"} {
 		if strings.Contains(Masquer(s), "abcd1234") {
 			t.Errorf("visible : %s", Masquer(s))
 		}
