@@ -31,7 +31,10 @@ export function versParagraphes(v: unknown): Paragraphe[] {
 }
 
 /** Rien de mis en forme : on garde une chaîne, lisible partout et identique à avant. */
-export function versValeur(l: Paragraphe[]): Valeur {
+export function versValeur(tout: Paragraphe[]): Valeur {
+  let fin = tout.length
+  while (fin > 1 && tout[fin - 1].length === 0) fin--
+  const l = tout.slice(0, fin)
   if (l.every((p) => p.every((m) => CLES.every((k) => !m[k])))) return l.map((p) => p.map((m) => m.texte).join('')).join('\n\n')
   return { riche: l.map(ranger).filter((p) => p.length > 0) }
 }

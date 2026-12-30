@@ -110,7 +110,7 @@ describe('style d’un bloc', () => {
     await userEvent.clear(haut)
     await userEvent.type(haut, '0{Enter}')
     expect(valeur()).toMatchObject({ alignement: 'centre', interieur: { haut: 0 } })
-    await userEvent.click(screen.getByRole('button', { name: 'Comme le site : En haut' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Comme le site\s*: En haut/ }))
     expect(valeur()).not.toHaveProperty('interieur')
     await userEvent.click(screen.getByText('Tout remettre comme le site'))
     expect(valeur()).toBeNull()
