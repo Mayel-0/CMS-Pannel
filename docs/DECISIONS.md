@@ -43,6 +43,17 @@ Dernière mise à jour : 27 décembre 2026.
 - Le site affiche le brouillon via React (texte échappé) ; repère dessiné par le pont en CSSOM (`adoptedStyleSheets`), compatible avec la CSP stricte du site.
 - Un clic sur un texte d'une autre page (ex. téléphone de `global` vu depuis l'accueil) est ignoré dans cette v1.
 
+## Design, verrou et santé (v1.8, 2026-12-31)
+Demandé par Maël : un design réglable par des débutants, un compte administrateur lié à son ordinateur, une page de santé du serveur.
+- **Des réglages, pas du CSS** : listes fermées, nombres bornés, couleurs vérifiées. Plus simple à comprendre, et rien à injecter.
+- **« Comme le site » par défaut** : un bloc ne garde que ce qu'on a changé. Changer une couleur du site suit partout ailleurs.
+- **Texte en morceaux JSON** plutôt qu'en HTML : rien à nettoyer. Un texte sans mise en forme reste une chaîne, compatible avec avant.
+- **Touch ID plutôt que l'adresse MAC** : invisible pour un navigateur, et falsifiable.
+- **Appareils approuvés au terminal seulement**, le premier compris. Sans cela, une clé et une boîte mail volées suffiraient à enregistrer l'ordinateur du voleur.
+- **WebAuthn écrit ici** (130 lignes, ES256 seulement, sans attestation) plutôt qu'une bibliothèque : besoin minuscule, testé et essayé au hasard.
+- **Un gardien à part** plutôt que des droits en plus pour le panel : le programme exposé à Internet reste sans pouvoir sur le serveur.
+- **Aucune suppression ni restauration depuis la page « Santé »**, demandé par Maël.
+
 ## Blindage (v1.7, 2026-12-27)
 - **Pas de blocage par adresse à l'activation** : le code ne se devine pas, et le blocage servait surtout à gêner un client.
 - **Photos importées nettoyées sans perte** plutôt que recompressées : même qualité, sens de prise de vue gardé.

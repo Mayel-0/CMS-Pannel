@@ -5,6 +5,9 @@
 - PC de Maël : clés privées dans `06_Cles-Clients/` (jamais copié sur le serveur ni dans Git).
 - Une ancienne base contenant la colonne `private_key` est nettoyée automatiquement à l'ouverture du panel (la colonne est supprimée avec ses valeurs). Penser à écraser les anciennes sauvegardes de `accounts.db`.
 
+## Verrou d'appareil et gardien (v1.8)
+Voir [`SANTE.md`](SANTE.md). En bref : le compte administrateur ne s'ouvre qu'avec un ordinateur approuvé au terminal ; le panel n'a toujours aucun pouvoir sur le serveur, un gardien enfermé vérifie lui-même chaque signature. Sans appareil enregistré, la connexion reste clé + code : **l'enregistrer juste après la mise en ligne**.
+
 ## Service enfermé et sauvegarde (v1.7)
 - `scripts/cms-panel-durcissement.conf` : mémoire (380 Mo) et processeur limités, appels système filtrés, ni clés TLS, ni Docker, ni PostgreSQL, ni réseau privé, ni métadonnées du cloud. Note `systemd-analyze security` : de 8,3 à environ 1,8.
 - `/etc/cms-panel.env` en `600 root:root` : systemd le lit, le panel ne peut pas l'ouvrir.

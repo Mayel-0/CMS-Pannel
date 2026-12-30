@@ -17,7 +17,8 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - Schémas et `x-widget` / `x-enumLabels` : `docs/METHODO-SITE-DYNAMIQUE.md`
 
 ## État
-- **v1.7 (27/12/2026), branche `v1.7`, commitée en local, pas poussée, pas en ligne** : deuxième audit (`docs/AUDIT.md`, 12 défauts corrigés), `internal/photo`, `panel sauvegarde`, service enfermé et limité en mémoire, sauvegarde chaque nuit. Script : `scripts/maj-cms-v17.sh` (part de n'importe quelle version depuis la v1.4.1)
+- **v1.8 (31/12/2026), branche `v1.8`, commitée en local, pas poussée, pas en ligne** : design des sites (`internal/blocs/design.go`, `texte.go`, `web/src/DesignEditor.tsx`, `Apparence.tsx`, `TexteRiche.tsx`), verrou d'appareil (`internal/appareil`, `internal/studio/appareils.go`, `Securite.tsx`, `VerrouAppareil.tsx`), page « Santé » (`internal/sante`, `internal/gardien`, `Sante.tsx`), `cms-appareil`. Corrige aussi une faille de la sauvegarde de nuit v1.7. Script : `scripts/maj-cms-v18.sh` (depuis la v1.4.1)
+- **v1.7 (27/12/2026), sur `main`, en ligne depuis le 30/12/2026** : deuxième audit (`docs/AUDIT.md`, 12 défauts corrigés), `internal/photo`, `panel sauvegarde`, service enfermé et limité en mémoire, sauvegarde chaque nuit.
 - v1.6 : en ligne depuis le 27/12/2026 à midi
 - **v1.6 (27/12/2026), même branche `v1.5`, commitée en local, poussée et en ligne** : gestion complète des comptes et des clés (`internal/studio/gestion.go`, `internal/accounts/gestion.go`, `Comptes.tsx`), code avant action sensible (`Confirmation.tsx`), « Changer ma clé » (`MaCle.tsx`), 5 failles corrigées, dont une déjà présente en v1.4.1 (`docs/SECURITE.md`), logo et favicon (`design/logo/`, `web/src/Logo.tsx`, `web/public/`).
 - **v1.5 (27/12/2026), branche `v1.5`, commitée en local, pas poussée, pas en ligne** : rôles client / créateur / administrateur, inscription, création de sites et de pages, 16 blocs, modes Fichiers et GitHub, versions avec retour arrière, import/export, comptes clients depuis le panel, version locale (`make local`).
@@ -45,6 +46,7 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - 2026-12-20 · Panneau réchauffé : `--plan` #F0F2EA, œillets jaune très pâle `--oeillet` #FBF3D5 (AA vérifié) · demandé par Maël (Paul, MAEL-452)
 
 ## À valider
+- 2026-12-31 · v1.8 : 8 designs prêts et leurs noms, 5 polices ajoutées (Lora, Playfair, Nunito, Outfit, Caveat, licence OFL), appareil redemandé toutes les heures, liste des gestes du serveur
 - 2026-12-27 · v1.6 : logo « Languette », code redemandé toutes les 15 min pour les actions sensibles, rôle administrateur hors du panel
 - 2026-12-27 · v1.5 : limites d'un compte créateur (2 sites, 25 Mo), mise en ligne réservée à l'administrateur, inscription ouverte par défaut, noms et liste des 16 blocs, 6 ambiances
 - 2026-12-21 · Noms des marqueurs v1.3 (`x-groupes`, `x-groupe`, `x-choix`, `readOnly`, `x-si` en `/chemin`) ; jaune du détail sur l'œillet `#D99410` (2,3:1 au lieu de 1,6:1) ; nom du client masqué sous 1280 px comme la maquette (Paul, MAEL-455)
@@ -54,4 +56,4 @@ Go (API + binaire unique, `internal/`) · React 19 + TypeScript + Vite (`web/`),
 - 2026-12-22 · En-tête v1.4.1 : « Menu » en icône seule sous 1600 px, libellé « Page » masqué sous 1280 px, Ordinateur/Mobile en icônes de 900 à 1023 px (écarts à design/v1.2 pour tenir sans chevauchement) (Paul, MAEL-461)
 
 ## Prochaine étape
-Fusion de `v1.7` dans `main`, push, `maj-cms-v17.sh` puis `durcir-serveur.sh` sur server-pro, et réouverture des inscriptions. Ensuite, au choix : créer l'application OAuth GitHub (`CMS_GITHUB_CLIENT_ID`), sauvegarder `coffre.key`, `sites/` et `versions/`, choisir une licence avant de rendre le dépôt public.
+Fusion de `v1.8` dans `main`, push, `maj-cms-v18.sh` sur server-pro, enregistrement du Mac (« Sécurité »), puis réouverture des inscriptions. `durcir-serveur.sh` s'il n'a pas encore été lancé. Ensuite, au choix : créer l'application OAuth GitHub (`CMS_GITHUB_CLIENT_ID`), sauvegarder `coffre.key`, `sites/` et `versions/`, choisir une licence avant de rendre le dépôt public.

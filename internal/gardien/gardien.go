@@ -352,19 +352,24 @@ func (g *Gardien) verifier(d Demande) (attente, error) {
 	return attente{}, refus{http.StatusUnauthorized, "Le serveur ne reconnaît pas cet appareil. Approuvez-le avec « cms-appareil » dans le terminal."}
 }
 
+// apres laisse partir la réponse avant d'arrêter celui qui la porte (le panel, ou toute la machine).
+func (g *Gardien) apres(f func(context.Context) error) {
+	go func() {
+		time.Sleep(time.Second)
+		if err := f(context.Background()); err != nil {
+			log.Printf("gardien : %v", err)
+		}
+	}()
+}
+
 var journaux = map[string]string{"cms": "cms-panel.service", "nginx": "nginx.service", "gardien": "cms-gardien.service", "sauvegarde": "cms-sauvegarde.service"}
 
 func (g *Gardien) agir(ctx context.Context, a attente) (message, texte string, err error) {
 	switch a.action {
 	case Sauvegarder:
 		return "Sauvegarde lancée. Elle apparaît ici dans une minute.", "", g.sys.Demarrer(ctx, "cms-sauvegarde.service")
-	case RelancerCMS: // sans attendre : le panel qui demande est celui qui s'arrête
-		go func() {
-			time.Sleep(time.Second)
-			if err := g.sys.Relancer(context.WithoutCancel(ctx), "cms-panel.service"); err != nil {
-				log.Printf("gardien : relance du CMS : %v", err)
-			}
-		}()
+	case RelancerCMS:
+		g.apres(func(ctx context.Context) error { return g.sys.Relancer(ctx, "cms-panel.service") })
 		return "Le CMS redémarre. Il revient dans quelques secondes.", "", nil
 	case RelancerNginx:
 		if err := g.sys.Recharger(ctx, "nginx.service"); err != nil {
@@ -377,7 +382,8 @@ func (g *Gardien) agir(ctx context.Context, a attente) (message, texte string, e
 	case MisesAJour:
 		return "Les mises à jour de sécurité s'installent en arrière-plan.", "", g.sys.Demarrer(ctx, "apt-daily-upgrade.service")
 	case Redemarrer:
-		return "Le serveur redémarre. Comptez deux à trois minutes.", "", g.sys.Demarrer(ctx, "reboot.target")
+		g.apres(func(ctx context.Context) error { return g.sys.Demarrer(ctx, "reboot.target") })
+		return "Le serveur redémarre. Comptez deux à trois minutes.", "", nil
 	case Journal:
 		if u, ok := journaux[a.cible]; ok {
 			texte, err = g.sys.JournalService(ctx, u)

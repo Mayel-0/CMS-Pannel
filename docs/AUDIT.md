@@ -1,4 +1,22 @@
-# Audit de sécurité du 27/12/2026 (v1.7)
+# Audits de sécurité
+
+## Relecture de la v1.8 (31/12/2026)
+Deux regards : attaques sur une machine virtuelle identique au serveur, puis relecture par un second agent qui n'avait pas écrit le code. Rien n'a été essayé sur le serveur en ligne.
+
+| Gravité | Défaut | Depuis | Correction |
+|---|---|---|---|
+| Élevée | Sauvegarde de nuit : un panel piraté pouvait remplacer un dossier de passage par un lien, et se faire donner un fichier de root | v1.7, **en ligne** | dossier de passage hors de portée du panel |
+| Élevée | Script de mise à jour : disque plein pendant la copie de la base, le retour arrière remettait une copie coupée | v1.7 | la copie est comparée avant de pouvoir servir |
+| Moyenne | Connexion SSH coupée pendant la mise à jour : panel laissé arrêté | v1.7 | retour arrière aussi sur coupure |
+| Moyenne | Un cookie volé profitait de chaque nouveau Touch ID | v1.8 | cookie changé à chaque preuve |
+| Moyenne | Alerte perdue si l'email ne partait pas ; faux « Réglé » ; fausse panne si on quittait la page | v1.8 | envoi noté après coup, confirmation en deux passages |
+| Faible | Secrets mal masqués dans les journaux, nom d'appareil piégé dans le terminal, page nommée « Styles » introuvable, alerte HTTPS cachée par « lent » | v1.8 | corrigés, un test chacun |
+
+Limite assumée : Touch ID n'affiche pas ce qu'on signe (voir [`SANTE.md`](SANTE.md), « Limite connue »).
+
+Essayé sans succès pour l'attaquant : rejouer une preuve, faux site, autre appareil, autre clé avec le même identifiant, sans empreinte ; 45 routes appelées avec clé et code mais sans l'appareil ; chemins et en-têtes détournés ; panel piraté parlant au gardien et modifiant sa base ; CSS et HTML glissés dans chaque réglage ; adresses internes dans les sites suivis.
+
+## Audit du 27/12/2026 (v1.7)
 
 Tests menés sur une copie locale du panel, avec un faux GitHub et des comptes jetables. Rien n'a été attaqué en ligne. Méthode : relecture complète du code Go, 61 attaques automatisées, 3,6 millions d'essais aléatoires (fuzzing), puis correction et nouveau passage. Chaque défaut corrigé a un test ou une attaque qui le rejoue.
 

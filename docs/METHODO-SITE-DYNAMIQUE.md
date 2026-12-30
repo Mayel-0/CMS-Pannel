@@ -73,6 +73,13 @@ Nouveau champ : l'ajouter au schéma et à la valeur par défaut du site. Renomm
 - Un JSON invalide est refusé.
 - Un redéploiement du site ne touche pas `content/`.
 
+## 12. Ouvrir le design d'un site React (v1.8)
+Le CSS d'un site suivi est dans son code : le panel ne peut pas le changer seul. Pour donner au client quelques réglages :
+1. Ajouter une page au manifeste : `{ "id": "design", "label": "Design", "file": "design.json", "schema": "schema/design.schema.json" }`, avec seulement ce qu'il a le droit de changer (`"x-widget": "color"`, `enum`, nombres avec `minimum` et `maximum`).
+2. Dans le site, lire `content/design.json` et poser des variables : `document.documentElement.style.setProperty('--accent', design.accent)`, après avoir vérifié `/^#[0-9a-f]{6}$/i`.
+3. Utiliser ces variables dans le CSS, avec la valeur d'origine en secours : `color: var(--accent, #C8102E)`.
+Le bouton « Design » avec ses modèles et ses réglettes reste réservé aux sites créés dans le panel ([`DESIGN.md`](DESIGN.md)).
+
 ## 11. Ajouter un bloc (v1.5)
 Pour les sites créés dans le panel (`docs/STUDIO.md`), un bloc = trois ajouts, sans toucher à l'éditeur :
 1. `internal/blocs/assets/page.schema.json` : une définition dans `$defs` (`title`, `description`, `x-icone`, `x-famille`, champs avec `maxLength`), son nom dans `items.properties.type.enum`, et sa ligne `if/then` dans `allOf`.

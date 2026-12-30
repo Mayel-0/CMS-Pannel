@@ -364,7 +364,9 @@ func TestPanelPirateNeCommandePasLeServeur(t *testing.T) {
 	}
 	d = defi()
 	bonne := gardien.Demande{Defi: d, Preuve: mac.Signer(d)}
-	if code, _ := appel("/agir", bonne); code != 200 || s.m.liste() != "start reboot.target" {
+	code, _ := appel("/agir", bonne)
+	time.Sleep(1200 * time.Millisecond) // le geste part une seconde après la réponse
+	if code != 200 || s.m.liste() != "start reboot.target" {
 		t.Errorf("le vrai geste : %d %s", code, s.m.liste())
 	}
 	if code, _ := appel("/agir", bonne); code != 401 {

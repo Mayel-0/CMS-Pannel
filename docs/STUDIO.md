@@ -56,7 +56,7 @@ Le jeton est chiffré (AES-256-GCM, lié au compte) avec `coffre.key`, n'est jam
 
 ## Pages et blocs
 
-Une page est un fichier `content/<page>.json` : `{ "titre", "description", "blocs": [{ "id", "type", … }] }`. Les blocs, leurs champs et leurs limites sont décrits dans `internal/blocs/assets/page.schema.json`, les infos communes dans `site.schema.json`. Le HTML vient de `site.gohtml` et la feuille de `site.css`. Pour ajouter un bloc : voir la [méthode](METHODO-SITE-DYNAMIQUE.md#11-ajouter-un-bloc-v15).
+Une page est un fichier `content/<page>.json` : `{ "titre", "description", "blocs": [{ "id", "type", … }] }`. Les blocs, leurs champs et leurs limites sont décrits dans `internal/blocs/assets/page.schema.json`, les infos communes dans `site.schema.json`. Le HTML vient de `site.gohtml` et la feuille de `site.css`. Pour ajouter un bloc : voir la [méthode](METHODO-SITE-DYNAMIQUE.md#11-ajouter-un-bloc-v15). Le design (couleurs, écritures, style d'un bloc) : [`DESIGN.md`](DESIGN.md).
 
 Un site créé ici se reprend dans du code React plus tard : ce sont les mêmes JSON que ceux de la méthode.
 

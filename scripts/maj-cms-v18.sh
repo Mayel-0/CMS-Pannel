@@ -39,8 +39,11 @@ cp -a "$ENV_FILE" "$B/cms-panel.env"
 COPIE=0
 rollback() {
   trap - ERR
-  trap '' INT TERM HUP # plus rien ne l'interrompt, même une connexion coupée
-  echo "ÉCHEC : retour arrière depuis $B"
+  # Plus rien ne l'interrompt : ni une connexion coupée, ni un écran qui n'est plus là pour lire les messages.
+  trap '' INT TERM HUP PIPE
+  set +e
+  [ -t 1 ] || [ -p /dev/stdout ] || [ -f /dev/stdout ] || exec >/dev/null 2>&1
+  echo "ÉCHEC : retour arrière depuis $B" 2>/dev/null
   systemctl stop cms-panel || true
   cp -a "$B/cms-panel" "$BIN"
   cp -a "$B/cms-panel.env" "$ENV_FILE"

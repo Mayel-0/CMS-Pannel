@@ -26,6 +26,17 @@
 | CLI `panel sauvegarde` | accès shell | copie vérifiée de la base |
 | CLI `panel account create\|revoke\|reissue\|role` | accès shell à la VM seulement | seule façon de donner le rôle administrateur |
 
+### Routes ajoutées en v1.8
+| Route | Qui | Garde |
+|---|---|---|
+| `POST /api/appareils/defi`, `/ouvrir` | connecté | défi à usage unique, lié à la session ; seules routes ouvertes à un administrateur sans appareil, avec `/api/session`, `/api/logout` et les photos (`GET /api/uploads/…`) |
+| `GET`, `POST /api/appareils` | administrateur | ajout : code récent ; ne vaut rien avant l'approbation au terminal |
+| `GET /api/sante`, `POST /verifier` | administrateur | lecture |
+| `PATCH /api/sante`, `POST /email`, `POST /api/moi/sessions/fermer` | administrateur (sessions : tous) | code récent et appareil récent |
+| `POST /api/sante/defi`, `/agir` | administrateur | code récent, puis signature vérifiée par le gardien |
+
+Le verrou est posé dans `auth.Protect` : une route ajoutée plus tard est fermée par défaut (`TestSansAppareilRienNeSOuvre` lit la liste des routes dans le code).
+
 ## Modèle de menaces (court)
 | Menace | Parade |
 |---|---|
