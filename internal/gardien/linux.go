@@ -257,11 +257,28 @@ func (l *Linux) conteneurs() ([]ConteneurVu, bool) {
 	}
 	for _, c := range liste {
 		if len(c.Names) > 0 {
-			out = append(out, ConteneurVu{Nom: strings.TrimPrefix(c.Names[0], "/"), Etat: c.State, Texte: c.Status})
+			out = append(out, ConteneurVu{Nom: strings.TrimPrefix(c.Names[0], "/"), Etat: c.State, Texte: enFrancais(c.Status)})
 		}
 	}
 	slices.SortFunc(out, func(a, b ConteneurVu) int { return strings.Compare(a.Nom, b.Nom) })
 	return out, true
+}
+
+var motsDocker = strings.NewReplacer("About an hour", "une heure", "About a minute", "une minute", "Less than a second", "un instant", "an hour", "une heure", "a minute", "une minute",
+	"seconds", "secondes", "second", "seconde", "hours", "heures", "hour", "heure", "days", "jours", "day", "jour", "weeks", "semaines", "week", "semaine", "months", "mois", "month", "mois", "years", "ans", "year", "an")
+
+var sortie = regexp.MustCompile(`^Exited \((\d+)\) (.+) ago$`)
+
+// enFrancais : « Exited (1) 2 hours ago » devient « arrêté il y a 2 heures (code 1) ».
+func enFrancais(s string) string {
+	if m := sortie.FindStringSubmatch(s); m != nil {
+		return "arrêté il y a " + motsDocker.Replace(m[2]) + " (code " + m[1] + ")"
+	}
+	if d, ok := strings.CutPrefix(s, "Up "); ok {
+		d = strings.NewReplacer("(healthy)", "(en forme)", "(unhealthy)", "(ne répond pas)", "(health: starting)", "(démarre)", "(Paused)", "(en pause)").Replace(d)
+		return "depuis " + motsDocker.Replace(d)
+	}
+	return s
 }
 
 func sauvegardes(dir string) (s Sauvegardes) {

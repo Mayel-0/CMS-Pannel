@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { currentSession, getMoi, getOptions, logout, ouvrirSite, type Moi, type Options, type Session } from './api'
+import { ApiError, currentSession, getMoi, getOptions, logout, ouvrirSite, type Moi, type Options, type Session } from './api'
 import { CodeStep } from './CodeStep'
 import { Editor } from './Editor'
 import { EnrolStep } from './EnrolStep'
@@ -10,6 +10,7 @@ import { ed25519Supported } from './crypto'
 import { KeyStep } from './KeyStep'
 import { MaCle } from './MaCle'
 import { Icone, Marque } from './icones'
+import { VerrouAppareil } from './VerrouAppareil'
 import { VosSites } from './VosSites'
 
 type Step = { name: 'loading' } | { name: 'key' } | { name: 'enrol'; email?: string; token?: string } | { name: 'inscription' } | { name: 'code'; email: string; pending: string }
@@ -31,6 +32,7 @@ const CLIENT = { role: 'client' } as Moi
 export function App() {
   const [moi, setMoi] = useState<Moi | null>(null)
   const [cle, setCle] = useState(false)
+  const [ferme, setFerme] = useState(false) // compte ouvert, mais l'appareil n'a pas encore été reconnu
   const [site, setSite] = useState('')
   const [options, setOptions] = useState<Options>({ inscription: false, local: false })
   const [step, setStep] = useState<Step>({ name: 'loading' })
@@ -51,12 +53,15 @@ export function App() {
   }, [])
 
   const recharger = useCallback(async () => {
-    const m = await getMoi().catch(() => null)
+    let sansAppareil = false
+    const m = await getMoi().catch((e) => { sansAppareil = e instanceof ApiError && e.besoin === 'appareil'; return null })
+    setFerme(sansAppareil)
+    if (sansAppareil) return null
     setMoi((avant) => (m?.role ? m : avant ?? CLIENT))
     return m
   }, [])
   useEffect(() => {
-    if (!session) return setMoi(null)
+    if (!session) { setFerme(false); return setMoi(null) }
     void recharger().then((m) => { if (m?.sites?.some((s) => s.id === siteDuLien())) ouvrir(siteDuLien()) })
   }, [session, recharger])
 
@@ -98,12 +103,28 @@ export function App() {
 
   if (step.name === 'loading') return <main className="attente"><p>Chargement…</p></main>
 
-  if (session && !moi) return <main className="attente"><p>Chargement…</p></main>
+  const verrou = session && <VerrouAppareil csrf={session.csrf} />
+  if (session && ferme) {
+    return (
+      <div className="connexion">
+        <Etabli />
+        <main className="connexion__form">
+          <h1>Il manque votre appareil</h1>
+          <p className="etapes">Ce compte ne s’ouvre qu’avec un ordinateur enregistré.</p>
+          <button type="button" className="enregistrer bouton-large" onClick={() => void recharger()}><Icone nom="doigt" />Utiliser cet appareil</button>
+          <button type="button" className="retour" onClick={() => void leave()}><Icone nom="retour" />Se déconnecter</button>
+          <p className="champ__aide">Ordinateur perdu ou changé ? Dans le terminal du serveur : <code>sudo cms-appareil liste</code></p>
+        </main>
+        {verrou}
+      </div>
+    )
+  }
+  if (session && !moi) return <><main className="attente"><p>Chargement…</p></main>{verrou}</>
 
   const gere = moi?.role === 'admin' || moi?.role === 'createur'
   if (session && moi && gere && !site) {
-    return <VosSites moi={moi} csrf={session.csrf} onLogout={() => void leave()} onRecharger={async () => { await recharger() }}
-      onOuvrir={ouvrir} onGitHub={(login) => { setMoi({ ...moi, github: { appareil: moi.github?.appareil ?? false, login } }) }} />
+    return <>{verrou}<VosSites moi={moi} csrf={session.csrf} onLogout={() => void leave()} onRecharger={async () => { await recharger() }}
+      onOuvrir={ouvrir} onGitHub={(login) => { setMoi({ ...moi, github: { appareil: moi.github?.appareil ?? false, login } }) }} /></>
   }
 
   if (session) {
@@ -111,6 +132,7 @@ export function App() {
       <UnsavedContext.Provider value={unsaved}>
         <Editor key={site} csrf={session.csrf} email={session.email} modeles={moi?.modeles} onSites={gere ? () => unsaved.guard(() => ouvrir('')) : undefined} onCle={() => unsaved.guard(() => setCle(true))} onLogout={() => unsaved.guard(() => void leave())} />
         {cle && <MaCle email={session.email} csrf={session.csrf} local={options.local} onFermer={() => setCle(false)} onFini={() => { setCle(false); void leave() }} />}
+        {verrou}
         {pendingAction && <LeaveWarning changes={changes} onContinue={continueAnyway} onCancel={() => setPendingAction(null)} />}
       </UnsavedContext.Provider>
     )

@@ -5,6 +5,8 @@ import { ConnexionGitHub } from './ConnexionGitHub'
 import { CreerSite } from './CreerSite'
 import { Confirmer } from './Dialogue'
 import { messageOf } from './usePage'
+import { Securite } from './Securite'
+import { Sante } from './Sante'
 import { Icone, Marque } from './icones'
 import { MaCle } from './MaCle'
 import { ReglagesSite } from './ReglagesSite'
@@ -20,7 +22,7 @@ type Props = {
 
 // Accueil des comptes qui gèrent des sites (administrateur, créateur). Un client arrive directement sur le sien.
 export function VosSites({ moi, csrf, onOuvrir, onLogout, onRecharger, onGitHub }: Props) {
-  const [vue, setVue] = useState<'sites' | 'creer' | 'comptes'>('sites')
+  const [vue, setVue] = useState<'sites' | 'creer' | 'comptes' | 'sante' | 'securite'>('sites')
   const [regle, setRegle] = useState<string | null>(null)
   const [cle, setCle] = useState(false)
   const [effacer, setEffacer] = useState(false)
@@ -38,14 +40,23 @@ export function VosSites({ moi, csrf, onOuvrir, onLogout, onRecharger, onGitHub 
         <div className="entete__site"><Marque /></div>
         <div className="entete__droite">
           <span className="entete__compte">{moi.email}</span>
+          {moi.sante && <button type="button" className="bouton-sombre bouton-sombre--cadre" aria-pressed={vue === 'sante'} onClick={() => setVue('sante')}><Icone nom="sante" /><span>Santé</span></button>}
+          {moi.verrou?.possible && <button type="button" className="bouton-sombre bouton-sombre--cadre" aria-pressed={vue === 'securite'} onClick={() => setVue('securite')}><Icone nom="doigt" /><span>Sécurité</span></button>}
           {moi.role === 'admin' && <button type="button" className="bouton-sombre bouton-sombre--cadre" aria-pressed={vue === 'comptes'} onClick={() => setVue('comptes')}><Icone nom="gens" /><span>Comptes</span></button>}
           <button type="button" className="bouton-sombre" onClick={onLogout}><Icone nom="sortir" /><span>Se déconnecter</span></button>
         </div>
       </header>
       {vue === 'creer' && <CreerSite moi={moi} csrf={csrf} onGitHub={onGitHub} onRetour={() => setVue('sites')} onCree={onOuvrir} />}
       {vue === 'comptes' && <Comptes moi={moi} csrf={csrf} onRetour={() => setVue('sites')} onChange={onRecharger} />}
+      {vue === 'sante' && <Sante moi={moi} csrf={csrf} onRetour={() => setVue('sites')} />}
+      {vue === 'securite' && <Securite moi={moi} csrf={csrf} onRetour={() => setVue('sites')} onLogout={onLogout} />}
       {vue === 'sites' && (
         <main className="studio">
+          {moi.verrou?.possible && !moi.verrou.actif && (
+            <div className="alerte alerte--douce alerte--verrou"><Icone nom="doigt" />
+              <div><strong>Protégez votre compte avec cet ordinateur</strong><p>Une fois enregistré, plus personne n’entre sans lui, même avec votre clé et vos emails.</p>
+                <button type="button" className="bouton-clair" onClick={() => setVue('securite')}>Enregistrer cet ordinateur</button></div></div>
+          )}
           <div className="studio__tete">
             <h1>Vos sites</h1>
             {sites.length > 0 && <button type="button" className="enregistrer" disabled={plein} onClick={() => setVue('creer')}><Icone nom="plus" />Créer un site</button>}

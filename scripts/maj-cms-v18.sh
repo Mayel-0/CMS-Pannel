@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Met en ligne le CMS v1.7 (panel, service enfermé et limité, sauvegarde chaque nuit), depuis la v1.4.1 ou après, sur server-pro. À lancer UNE FOIS, avec sudo :
-#   sudo bash ~/cms/v17/maj-cms-v17.sh
+# Met en ligne le CMS v1.8 (design des sites, verrou d'appareil, page « Santé »), depuis la v1.4.1 ou après, sur server-pro. À lancer avec sudo :
+#   sudo bash ~/cms/v18/maj-cms-v18.sh
+# Installe aussi le gardien du serveur (cms-gardien : relances et sauvegarde signées par Touch ID) et la commande « cms-appareil ».
 # Ne touche ni au site Croustill' Pizza (contenu, produits, uploads, pré-rendu), ni à Nginx, ni à sites.yaml.
 # accounts.db : seulement de nouvelles colonnes et tables (l'ancien panel sait encore la lire), et ton compte passe administrateur.
-# Sauvegarde dans /root/maj-cms-v17-<date> ; retour arrière automatique au moindre échec.
+# Sauvegarde dans /root/maj-cms-v18-<date> ; retour arrière automatique au moindre échec.
 set -euo pipefail
 
 ADMIN=${ADMIN:-llado.mael.33@gmail.com}      # compte qui devient administrateur (il existe déjà)
@@ -19,10 +20,10 @@ ENV_FILE=/etc/cms-panel.env
 BIN=/usr/local/bin/cms-panel
 SERVED=/var/www/crousty-pizza
 DROP=/etc/systemd/system/cms-panel.service.d/durcissement.conf
-B=/root/maj-cms-v17-$(date +%Y%m%d-%H%M%S)
+B=/root/maj-cms-v18-$(date +%Y%m%d-%H%M%S)
 
 [ "$(id -u)" = 0 ] || { echo "À lancer avec sudo"; exit 1; }
-for f in panel.new panel.new.sha256 interface.txt cms-panel-durcissement.conf cms-sauvegarde.sh; do [ -s "$D/$f" ] || { echo "Fichier manquant : $D/$f"; exit 1; }; done
+for f in panel.new panel.new.sha256 interface.txt cms-panel-durcissement.conf cms-sauvegarde.sh cms-gardien.service cms-gardien.socket cms-appareil.sh; do [ -s "$D/$f" ] || { echo "Fichier manquant : $D/$f"; exit 1; }; done
 (cd "$D" && sha256sum -c --quiet panel.new.sha256) || { echo "Empreinte du panel incorrecte : renvoie le dossier"; exit 1; }
 [ "$(uname -m)" = x86_64 ] || { echo "Ce binaire est pour x86_64, ce serveur est $(uname -m)"; exit 1; }
 for f in "$DB" "$ENV_FILE" "$BIN" "$SERVED/content/manifest.json"; do [ -f "$f" ] || { echo "Introuvable : $f"; exit 1; }; done
@@ -62,6 +63,8 @@ AVANT=$(fingerprint)
 [ -z "$(tail -c1 "$ENV_FILE")" ] || echo >>"$ENV_FILE"
 grep -q '^CMS_SIGNUP=' "$ENV_FILE" || echo "CMS_SIGNUP=$INSCRIPTIONS" >>"$ENV_FILE"
 grep -q '^CMS_URL=' "$ENV_FILE" || echo "CMS_URL=$URL" >>"$ENV_FILE"
+URL=$(sed -n 's/^CMS_URL=//p' "$ENV_FILE" | tail -1 | tr -d "\"'") # l'appareil signe pour cette adresse, et pour elle seule
+grep -q '^CMS_GARDIEN=' "$ENV_FILE" || echo "CMS_GARDIEN=/run/cms-gardien.sock" >>"$ENV_FILE"
 
 # --- 3. Nouveau panel, et ton compte en administrateur
 install -o root -g root -m 755 "$D/panel.new" "$BIN"
@@ -92,6 +95,7 @@ grep -q "$EXPECTED_JS" <<<"$(curl -fsS --max-time 10 "http://127.0.0.1:$PORT/")"
 grep -q '"inscription":' <<<"$(curl -fsS --max-time 10 "http://127.0.0.1:$PORT/api/options")"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/moi")" = 401 ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/comptes")" = 401 ]
+[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/sante")" = 401 ]
 curl -fsSk --max-time 10 --resolve "$SITE:443:127.0.0.1" "https://$SITE/" >/dev/null
 [ "$AVANT" = "$(fingerprint)" ] || { echo "Le contenu du site a changé pendant la mise à jour"; false; }
 if grep -qi -E 'panic|fatal' <<<"$(journalctl -u cms-panel --since "-60s" --no-pager)"; then echo "Erreur dans le journal"; false; fi
@@ -103,9 +107,31 @@ if install -o root -g root -m 755 "$D/cms-sauvegarde.sh" /usr/local/sbin/cms-sau
   printf '[Unit]\nDescription=Sauvegarde du CMS chaque nuit\n[Timer]\nOnCalendar=*-*-* 02:40:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >/etc/systemd/system/cms-sauvegarde.timer &&
   systemctl daemon-reload && systemctl enable --now cms-sauvegarde.timer && /usr/local/sbin/cms-sauvegarde; then :; else echo "ATTENTION : le panel est à jour, mais la sauvegarde de nuit n'est pas en place"; fi
 
+# --- 7. Gardien du serveur (un échec ici non plus ne remet pas l'ancien panel : la page « Santé » le dira)
+gardien() {
+  install -o root -g root -m 755 "$D/cms-appareil.sh" /usr/local/sbin/cms-appareil &&
+    install -o root -g root -m 644 "$D/cms-gardien.service" "$D/cms-gardien.socket" /etc/systemd/system/ || return 1
+  # Conteneurs qu'on pourra relancer depuis le panel : tous sauf les bases de données. Liste à corriger dans ce fichier si besoin.
+  if [ ! -f /etc/cms-gardien.json ]; then
+    { command -v docker >/dev/null && docker ps -a --format '{{.Names}}' || true; } | URL="$URL" python3 -c '
+import json, os, re, sys
+noms = [n for n in sys.stdin.read().split() if not re.search(r"(^|[-_])(db|postgres(ql)?|mysql|mariadb|mongo(db)?|redis)([-_0-9]|$)", n, re.I)]
+print(json.dumps({"url": os.environ["URL"], "utilisateur": "cms", "conteneurs": sorted(noms),
+  "services": ["cms-panel", "nginx", "docker", "ssh", "cms-gardien", "fail2ban", "postgresql"], "sauvegardes": "/var/backups/cms"}, indent=2))' >/etc/cms-gardien.json || return 1
+  fi
+  chown root:root /etc/cms-gardien.json && chmod 600 /etc/cms-gardien.json &&
+    systemctl daemon-reload && systemctl enable --quiet cms-gardien.socket cms-gardien.service && systemctl stop cms-gardien.service cms-gardien.socket &&
+    systemctl start cms-gardien.socket cms-gardien.service || return 1
+  for _ in 1 2 3 4 5; do
+    sleep 1
+    grep -q '"memoire"' <<<"$(runuser -u cms -- curl -fsS --max-time 5 --unix-socket /run/cms-gardien.sock http://gardien/etat 2>/dev/null)" && return 0
+  done
+  return 1
+}
+if gardien; then echo "Gardien : en place"; else echo "ATTENTION : le panel est à jour, mais le gardien du serveur ne répond pas (journalctl -u cms-gardien)"; fi
+
 echo "OK. Sauvegarde : $B"
-systemd-analyze security cms-panel --no-pager 2>/dev/null | tail -1 || true
-echo "Tout le monde doit se reconnecter une fois (cookie renforcé)."
-echo "Recharge $URL en vidant le cache (Cmd+Maj+R). Tu arrives sur « Vos sites » : Croustill' Pizza y est."
-echo "Comptes, clés et inscriptions : tout se règle dans le panel, écran « Comptes »."
-echo "Retour arrière manuel : sudo systemctl stop cms-panel; sudo cp -a $B/cms-panel $BIN; sudo cp -a $B/cms-panel.env $ENV_FILE; sudo rm $DROP; sudo systemctl daemon-reload; sudo systemctl start cms-panel"
+systemd-analyze security cms-panel cms-gardien --no-pager 2>/dev/null | grep -i exposure || true
+echo "Recharge $URL en vidant le cache (Cmd+Maj+R)."
+echo "Puis, dans le panel : « Sécurité », « Enregistrer avec Touch ID », et colle ici la ligne qu'il affiche (sudo cms-appareil approuver …)."
+echo "Retour arrière manuel : sudo systemctl disable --now cms-gardien.socket cms-gardien; sudo systemctl stop cms-panel; sudo cp -a $B/cms-panel $BIN; sudo cp -a $B/cms-panel.env $ENV_FILE; sudo systemctl start cms-panel"

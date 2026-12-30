@@ -737,3 +737,81 @@ fieldset.champ { min-width: 0; margin: 0; padding: 0; border: 0; }
 .r-gras { font-weight: 700; } .r-italique { font-style: italic; } .r-souligne { text-decoration: underline; } .r-barre { text-decoration: line-through; } .r-souligne.r-barre { text-decoration: underline line-through; }
 .r-petit { font-size: .85em; } .r-grand { font-size: 1.25em; } .r-tres-grand { font-size: 1.55em; line-height: 1.25; }
 @media (max-width: 899px) { .ambiances { grid-template-columns: repeat(2, minmax(0, 1fr)); } .riche__outil { min-width: 40px; height: 40px; } }
+
+/* ---------- Santé et sécurité (v1.8) ---------- */
+.alerte--verrou { margin-bottom: var(--e-6); }
+.alerte--verrou strong { color: var(--encre); }
+.verdict { display: flex; align-items: center; gap: var(--e-3); margin: 0 0 var(--e-5); font: 650 var(--t-4)/1.3 var(--f-titre); font-stretch: 94%; }
+.verdict .i { width: 32px; height: 32px; padding: 5px; border-radius: 50%; background: var(--metre); color: var(--etabli); stroke-width: 2.500; }
+.verdict--ok .i { background: var(--ok); color: #fff; }
+.verdict--grave .i { background: var(--erreur); color: #fff; }
+.problemes { list-style: none; margin: 0 0 var(--e-4); padding: 0; display: grid; gap: var(--e-2); }
+.problemes li { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: var(--e-4); padding: var(--e-3) var(--e-4); border-radius: var(--r-etiquette); background: var(--metre-voile); }
+.problemes li > .i { width: 24px; height: 24px; }
+.problemes li.est-grave { background: var(--erreur-fond); }
+.problemes li.est-grave > .i { color: var(--erreur); }
+.problemes p { margin: 2px 0 0; font-size: var(--t-1); }
+.suivis { list-style: none; margin: 0 0 var(--e-4); padding: 0; border: 1px solid var(--filet); border-radius: var(--r-etiquette); background: var(--papier); }
+.suivis li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr) 36px; align-items: center; gap: var(--e-4); padding: var(--e-4) var(--e-5); }
+.suivis li + li { border-top: 1px solid var(--filet); }
+.suivis small { display: block; color: var(--encre-doux); font-size: var(--t-0); font-weight: 400; overflow-wrap: anywhere; }
+.suivis__nom a { color: var(--encre); font: 650 var(--t-3)/1.25 var(--f-titre); text-decoration: none; overflow-wrap: anywhere; }
+.suivis__nom a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.suivis__etat { display: flex; gap: var(--e-2); font-weight: 700; }
+.suivis__etat .i, .etat-ligne .i { color: var(--ok); }
+.suivis__etat.est-panne, .etat-ligne.est-panne { color: var(--erreur); }
+.suivis__etat.est-panne .i, .etat-ligne.est-panne .i { color: var(--erreur); }
+.bande { display: flex; align-items: flex-end; gap: 2px; height: 24px; margin-bottom: 4px; }
+.bande i { flex: 1; height: 100%; border-radius: 2px; background: #2E8B57; }
+.bande i[data-v="rien"] { height: 4px; background: var(--filet); }
+.bande i[data-v="coupures"] { height: 66%; background: #C98500; }
+.bande i[data-v="panne"] { height: 33%; background: var(--erreur); }
+.bande i:hover { box-shadow: 0 0 0 1px var(--encre); }
+.jauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-6); padding: var(--e-5); border: 1px solid var(--filet); border-radius: var(--r-etiquette); background: var(--papier); }
+.jauge h3 { margin: 0; font-size: var(--t-2); }
+.jauge__valeur { margin: 0 0 var(--e-2); font: 650 var(--t-5)/1.2 var(--f-titre); }
+.jauge__valeur small { display: block; min-height: 2.6em; font: 400 var(--t-1)/1.3 var(--f-texte); color: var(--encre-doux); }
+.jauge.est-haute .jauge__valeur { color: var(--erreur); }
+.jauge svg { display: block; width: 100%; height: 56px; }
+.jauge path { fill: none; vector-effect: non-scaling-stroke; }
+.jauge__trait { stroke: #2E7D6B; stroke-width: 2; stroke-linejoin: round; }
+.jauge.est-haute .jauge__trait { stroke: var(--erreur); }
+.jauge__base { stroke: var(--filet); }
+.jauge__repere { stroke: var(--encre-doux); }
+.jauge__echelle { display: flex; justify-content: space-between; font-size: var(--t-0); color: var(--encre-doux); }
+.jauge__attente { margin: 0; font-size: var(--t-1); color: var(--encre-doux); }
+.faits { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-4) var(--e-6); margin: var(--e-5) 0; }
+.faits dt { display: flex; align-items: center; gap: var(--e-2); font-weight: 700; }
+.faits dt .i { width: 18px; height: 18px; color: var(--encre-doux); }
+.faits dd { margin: 0 0 0 26px; overflow-wrap: anywhere; }
+.sante__h3 { margin: var(--e-6) 0 var(--e-3); font: 700 var(--t-3)/1.2 var(--f-titre); }
+.etat-ligne { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tableau__boutons { text-align: right; white-space: nowrap; }
+.tableau__boutons .bouton-clair { min-height: 40px; margin-left: var(--e-2); }
+.bouton-clair:disabled { opacity: .5; }
+.journal-brut { max-height: 55vh; margin: 0 0 var(--e-3); padding: var(--e-4); overflow: auto; border-radius: var(--r-champ); background: var(--etabli); color: #fff; font: .8125rem/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.appareils { list-style: none; margin: 0 0 var(--e-3); padding: 0; border: 1px solid var(--filet); border-radius: var(--r-etiquette); background: var(--papier); }
+.appareils li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: var(--e-4); padding: var(--e-4) var(--e-5); }
+.appareils li + li { border-top: 1px solid var(--filet); }
+.appareils small { display: block; color: var(--encre-doux); font-size: var(--t-1); }
+.commande { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
+.commande code { flex: 1 1 24rem; padding: var(--e-3) var(--e-4); border-radius: var(--r-champ); background: var(--etabli); color: #fff; font: .875rem/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.studio code { overflow-wrap: anywhere; }
+@media (max-width: 899px) {
+  .suivis li { grid-template-columns: minmax(0, 1fr) 36px; }
+  .suivis li > .icone-bouton, .suivis li > span:last-child { grid-column: 2; grid-row: 1; }
+  .suivis__etat, .suivis__passe { grid-column: 1 / -1; }
+  .jauges, .faits { grid-template-columns: minmax(0, 1fr); }
+  .jauge__valeur small { min-height: 0; }
+  .problemes li { grid-template-columns: 24px 1fr; }
+  .problemes .bouton-clair { grid-column: 2; justify-self: start; }
+  .tableau__boutons { white-space: normal; }
+  .tableau__boutons .bouton-clair { margin: 2px 0; }
+  .appareils li { grid-template-columns: 28px 1fr; }
+  .appareils code { grid-column: 2; }
+  .app--studio .entete__droite { gap: var(--e-1); }
+  .app--studio .entete__droite .bouton-sombre span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+.carte-studio > .champ__aide + .bouton-clair { margin-top: var(--e-4); }
+.studio > h1 + .verdict { margin-top: var(--e-4); }
+.studio > .champ__aide + .bouton-clair { margin-top: var(--e-3); }

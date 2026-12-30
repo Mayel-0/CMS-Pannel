@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sauvegarde quotidienne du CMS (root, lancée par cms-sauvegarde.timer) : base des comptes, sites, versions, contenu suivi.
+# Sauvegarde quotidienne du CMS (root, lancée par cms-sauvegarde.timer) : base des comptes, sites, versions, contenu suivi, appareils admis.
 # Rangée dans /var/backups/cms, lisible par root seul, gardée 14 jours. La clé du coffre est à part : à ne pas copier avec le reste.
 set -euo pipefail
 umask 077
@@ -15,6 +15,7 @@ F="$DEST/cms-$(date +%Y%m%d-%H%M%S).tar.gz"
 A=(-C "$T" accounts.db -C "$BASE" sites.yaml)
 for d in sites versions; do [ ! -d "$BASE/$d" ] || A+=("$d"); done
 for d in /var/www/crousty-pizza/content /var/www/crousty-pizza/uploads; do [ ! -d "$d" ] || A+=(-C / "${d#/}"); done
+for f in /etc/cms-gardien.json /var/lib/cms-gardien/appareils.json; do [ ! -f "$f" ] || A+=(-C / "${f#/}"); done
 tar -czf "$F.partiel" "${A[@]}"
 tar -tzf "$F.partiel" >/dev/null # relue en entier
 mv "$F.partiel" "$F"

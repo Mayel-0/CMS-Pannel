@@ -1,3 +1,5 @@
+import type { Preuve } from './webauthn'
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -14,6 +16,18 @@ export const ouvrirSite = (id: string) => { siteOuvert = id }
 const duSite = (path: string) => (siteOuvert ? `${path}?site=${encodeURIComponent(siteOuvert)}` : path)
 // Adresse d'une image « uploads/… » du site ouvert.
 export const urlImage = (chemin: string) => duSite(`/api/${chemin}`)
+
+// Appareil demandé par le serveur : une fenêtre s'ouvre (VerrouAppareil), puis l'appel est refait une fois.
+let porte: (() => Promise<boolean>) | null = null
+export const brancherPorte = (f: typeof porte) => { porte = f }
+async function avecAppareil<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f()
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.besoin !== 'appareil' || !porte || !(await porte())) throw e
+    return f()
+  }
+}
 
 const GENERIC = 'Une erreur est survenue. Réessayez dans un instant.'
 
@@ -59,7 +73,8 @@ export async function currentSession(): Promise<Session | null> {
 export const enrol = (email: string, token: string, publicKey: string) =>
   post<{ message: string }>('/api/enrol', { email, token, publicKey })
 
-async function get<T>(path: string): Promise<T> {
+const get = <T>(path: string): Promise<T> => avecAppareil(() => getUneFois<T>(path))
+async function getUneFois<T>(path: string): Promise<T> {
   let res: Response
   try {
     res = await fetch(path, { credentials: 'same-origin' })
@@ -85,7 +100,8 @@ export type PageData = { id: string; label: string; url?: string; schema: import
 export const getSite = () => get<Site>(duSite('/api/site'))
 export const getPage = (id: string) => get<PageData>(duSite(`/api/pages/${encodeURIComponent(id)}`))
 
-async function send<T>(method: string, path: string, body: BodyInit, csrf: string, json: boolean): Promise<T> {
+const send = <T>(method: string, path: string, body: BodyInit, csrf: string, json: boolean): Promise<T> => avecAppareil(() => sendUneFois<T>(method, path, body, csrf, json))
+async function sendUneFois<T>(method: string, path: string, body: BodyInit, csrf: string, json: boolean): Promise<T> {
   let res: Response
   try {
     res = await fetch(path, {
@@ -132,6 +148,7 @@ export type SiteVu = {
 export type Modele = { id: string; nom: string; aide: string; coche?: boolean }
 export type Moi = {
   email: string; role: Role; local: boolean
+  sante?: boolean; verrou?: { possible: boolean; actif: boolean } // administrateur
   sites?: SiteVu[]; modeles?: Modele[]; designs?: { id: string; nom: string; design: import('./design').Design }[]; limites?: { sites: number }; github?: { login: string; appareil: boolean }
 }
 export const getMoi = () => get<Moi>('/api/moi')
@@ -186,3 +203,31 @@ export const reglerInscription = (inscription: boolean, csrf: string) => json<Me
 export const demanderConfirmation = (csrf: string) => json<{ pending: string }>('POST', '/api/login/confirmer', csrf)
 export const confirmer = (pending: string, code: string, csrf: string) => json<Message>('POST', '/api/login/confirmer/code', csrf, { pending, code })
 export const changerMaCle = (c: { nonce: string; signature: string; publicKey: string }, csrf: string) => json<Message>('POST', '/api/moi/cle', csrf, c)
+
+// ——— Appareils et santé du serveur (v1.8) ———
+
+export type DefiAppareil = { defi: string; domaine: string; ids: string[] }
+export type AppareilVu = { nom: string; empreinte: string; synchro: boolean; cree: string; approuve?: string; vu?: string }
+export const getAppareils = () => get<{ possible: boolean; verrou: boolean; appareils: AppareilVu[] }>('/api/appareils')
+export const defiAppareil = (usage: 'ajouter' | 'ouvrir', csrf: string) => json<DefiAppareil>('POST', '/api/appareils/defi', csrf, { usage })
+export const ajouterAppareil = (nom: string, defi: string, preuve: Preuve, csrf: string) => json<{ empreinte: string }>('POST', '/api/appareils', csrf, { nom, defi, preuve })
+export const ouvrirAppareil = (defi: string, preuve: Preuve, csrf: string) => json<Message>('POST', '/api/appareils/ouvrir', csrf, { defi, preuve })
+export const fermerSessions = (csrf: string) => json<Message>('POST', '/api/moi/sessions/fermer', csrf)
+
+type Jauge = { pris: number; total: number }
+export type SiteSuivi = { nom: string; url: string; ajoute?: boolean; vu?: string; ok: boolean; code?: number; ms: number; erreur?: string; certificat?: string; heures: number[]; mois: number }
+export type Probleme = { cle: string; grave: boolean; titre: string; quoi: string; action?: string; cible?: string }
+export type Serveur = {
+  date: string; allume: number; charge: number[]; coeurs: number; cpu: number; memoire: Jauge; swap: Jauge; disque: Jauge
+  services: { nom: string; etat: string; depuis?: string; memoire?: number; relances: number }[]
+  conteneurs: { nom: string; etat: string; texte: string; relancer: boolean }[]; docker: boolean
+  sauvegardes: { nombre: number; derniere?: string; taille: number }; certificats: { nom: string; fin: string }[]
+  paquets: { total: number; securite: number; redemarrer: boolean }; historique?: { t: number; cpu: number; mem: number; disque: number }[]
+}
+export type Sante = { problemes: Probleme[]; sites: SiteSuivi[]; serveur?: Serveur; relais: 'ok' | 'absent' | 'muet'; alertes: boolean; version: string; demarre: string }
+export const getSante = () => get<Sante>('/api/sante')
+export const verifierSante = (csrf: string) => json<Sante>('POST', '/api/sante/verifier', csrf)
+export const reglerSante = (r: { alertes: boolean } | { ajouter: { nom: string; url: string } } | { retirer: string }, csrf: string) => json<Message>('PATCH', '/api/sante', csrf, r)
+export const essayerEmail = (csrf: string) => json<Message>('POST', '/api/sante/email', csrf)
+export const defiServeur = (action: string, cible: string, csrf: string) => json<DefiAppareil>('POST', '/api/sante/defi', csrf, { action, cible })
+export const agirServeur = (defi: string, preuve: Preuve, csrf: string) => json<Message & { action: string; cible: string; texte: string }>('POST', '/api/sante/agir', csrf, { defi, preuve })

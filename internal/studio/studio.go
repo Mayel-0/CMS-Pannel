@@ -284,19 +284,26 @@ func (s *Service) Routes(mux *http.ServeMux, protect func(http.Handler) http.Han
 	priv("POST /api/github/appareil", createur(s.demarrerAppareil))
 	priv("POST /api/github/appareil/etat", createur(s.etatAppareil))
 
-	// sensible : en plus du rôle, un code saisi il y a moins de 15 minutes dans cette session.
-	sensible := func(f func(http.ResponseWriter, *http.Request, accounts.Account)) func(http.ResponseWriter, *http.Request, accounts.Account) {
+	type route = func(http.ResponseWriter, *http.Request, accounts.Account)
+	// confirme : en plus du rôle, un code saisi il y a moins de 15 minutes dans cette session.
+	confirme := func(f route) route {
 		return func(w http.ResponseWriter, r *http.Request, acc accounts.Account) {
 			if s.Confirme == nil || !s.Confirme(r) {
 				repondre(w, http.StatusForbidden, map[string]string{"message": "Confirmez que c'est bien vous.", "besoin": "confirmation"})
 				return
 			}
+			f(w, r, acc)
+		}
+	}
+	// sensible : le code, et l'appareil prouvé il y a moins de 5 minutes si le compte est verrouillé.
+	sensible := func(f route) route {
+		return confirme(func(w http.ResponseWriter, r *http.Request, acc accounts.Account) {
 			if s.verrouille(r.Context(), acc.Email) && !s.Appareils.DeviceProven(r, preuveFraiche) {
 				repondre(w, http.StatusForbidden, map[string]string{"message": "Confirmez avec votre appareil.", "besoin": besoinAppareil})
 				return
 			}
 			f(w, r, acc)
-		}
+		})
 	}
 	priv("POST /api/moi/cle", compte(sensible(s.changerMaCle)))
 	priv("GET /api/appareils", admin(s.listeAppareils))
@@ -316,8 +323,9 @@ func (s *Service) Routes(mux *http.ServeMux, protect func(http.Handler) http.Han
 		priv("POST /api/sante/verifier", admin(s.verifierSante))
 		priv("PATCH /api/sante", admin(sensible(s.reglerSante)))
 		priv("POST /api/sante/email", admin(sensible(s.essaiEmail)))
-		priv("POST /api/sante/defi", admin(sensible(s.defiServeur)))
-		priv("POST /api/sante/agir", admin(sensible(s.agirServeur)))
+		// Le geste porte sa propre signature de l'appareil : la redemander juste avant n'apporterait rien.
+		priv("POST /api/sante/defi", admin(confirme(s.defiServeur)))
+		priv("POST /api/sante/agir", admin(confirme(s.agirServeur)))
 	}
 	priv("PATCH /api/reglages", admin(sensible(s.reglages)))
 }

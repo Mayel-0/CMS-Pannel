@@ -61,7 +61,7 @@ func (m *machine) JournalConteneur(_ context.Context, n string) (string, error) 
 
 var enPanne = gardien.Etat{Allume: 9e5, Coeurs: 2, CPU: 12, Memoire: gardien.Jauge{Pris: 620 << 20, Total: 960 << 20}, Swap: gardien.Jauge{Pris: 300 << 20, Total: 2 << 30}, Disque: gardien.Jauge{Pris: 31 << 30, Total: 45 << 30},
 	Services:   []gardien.Service{{Nom: "cms-panel", Etat: "active", Memoire: 40 << 20}, {Nom: "nginx", Etat: "active", Memoire: 9 << 20}, {Nom: "docker", Etat: "active", Memoire: 80 << 20}},
-	Conteneurs: []gardien.ConteneurVu{{Nom: "resume-front", Etat: "running", Texte: "Up 3 days"}, {Nom: "fastgames-api", Etat: "exited", Texte: "Exited (1) 2 hours ago"}, {Nom: "resume-db", Etat: "running", Texte: "Up 3 days (healthy)"}}, Docker: true,
+	Conteneurs: []gardien.ConteneurVu{{Nom: "resume-front", Etat: "running", Texte: "depuis 3 jours"}, {Nom: "fastgames-api", Etat: "exited", Texte: "arrêté il y a 2 heures (code 1)"}, {Nom: "resume-db", Etat: "running", Texte: "depuis 3 jours (en forme)"}}, Docker: true,
 	Certificats: []gardien.Certificat{{Nom: "edit.exemple.fr", Fin: time.Now().Add(60 * 24 * time.Hour)}}, Paquets: gardien.Paquets{Total: 14, Securite: 3, Redemarrer: true}}
 
 type serveurEssai struct {
@@ -79,6 +79,14 @@ func nouveauServeur(t *testing.T, url string) serveurEssai {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	m := &machine{etat: enPanne}
+	var points []gardien.PointMesure // une journée de courbes, pour les essais à l'écran
+	for i := range 280 {
+		points = append(points, gardien.PointMesure{T: time.Now().Unix() - int64(280-i)*300, CPU: 8 + (i*37)%11 + 40*((i%96)/90), Memoire: 58 + i/40 + (i*13)%4, Disque: 68 + i/200})
+	}
+	raw, _ := json.Marshal(points)
+	if err := os.WriteFile(filepath.Join(dir, "mesures.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	hier := time.Now().Add(-9 * time.Hour)
 	m.etat.Sauvegardes = gardien.Sauvegardes{Nombre: 3, Derniere: &hier, Taille: 4 << 20}
 	g, err := gardien.Nouveau(gardien.Config{URL: url, Conteneurs: []string{"resume-front", "fastgames-api"}}, dir, m)
@@ -430,5 +438,6 @@ func bancDemo(t *testing.T, port string) *banc {
 	s := nouveauServeur(t, url)
 	b := nouveauBancAvec(t, appConfig{local: true, verrouLocal: true, url: url, gardien: s.prise})
 	b.gardien = s.dossier
+	go b.app.studio.Sante.Veiller(t.Context())
 	return b
 }

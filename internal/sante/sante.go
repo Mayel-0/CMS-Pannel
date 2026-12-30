@@ -434,8 +434,8 @@ func (s *Service) problemes() []Probleme {
 		}
 	}
 	for _, c := range e.Conteneurs {
-		if c.Relancer && (c.Etat != "running" || strings.Contains(c.Texte, "unhealthy")) {
-			out = append(out, Probleme{Cle: "conteneur " + c.Nom, Grave: true, Titre: "« " + c.Nom + " » ne tourne pas bien", Quoi: "Docker dit : " + c.Texte + ".", Action: gardien.Conteneur, Cible: c.Nom})
+		if c.Relancer && (c.Etat != "running" || strings.Contains(c.Texte, "ne répond pas")) {
+			out = append(out, Probleme{Cle: "conteneur " + c.Nom, Grave: true, Titre: "« " + c.Nom + " » ne tourne pas bien", Quoi: "Il est " + c.Texte + ".", Action: gardien.Conteneur, Cible: c.Nom})
 		}
 	}
 	if d := e.Sauvegardes.Derniere; d == nil || now.Sub(*d) > 50*time.Hour {

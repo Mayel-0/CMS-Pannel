@@ -1,0 +1,11 @@
+# Prise du gardien : seul le compte du panel (groupe cms) peut s'y brancher.
+[Unit]
+Description=Prise du gardien du serveur (CMS)
+[Socket]
+ListenStream=/run/cms-gardien.sock
+SocketUser=root
+SocketGroup=cms
+SocketMode=0660
+RemoveOnStop=true
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,47 @@
+# Gardien du serveur : le seul programme qui agit pour la page « Santé ». Administrateur, mais enfermé : aucun réseau,
+# aucun droit spécial, système en lecture seule. Il ne connaît que les gestes écrits dans internal/gardien.
+[Unit]
+Description=Gardien du serveur (CMS)
+Requires=cms-gardien.socket
+After=cms-gardien.socket
+[Service]
+ExecStart=/usr/local/bin/cms-panel gardien
+Restart=on-failure
+RestartSec=5
+StateDirectory=cms-gardien
+StateDirectoryMode=0700
+UMask=0077
+Environment=GOMEMLIMIT=40MiB
+MemoryMax=90M
+TasksMax=64
+CPUWeight=20
+Nice=10
+LimitCORE=0
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=true
+PrivateNetwork=true
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/etc/cms-panel.env -/etc/ssh -/root -/var/lib/cms
+[Install]
+WantedBy=multi-user.target

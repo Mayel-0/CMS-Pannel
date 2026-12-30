@@ -23,6 +23,7 @@ const (
 	preuveValable  = time.Hour       // au-delà, l'appareil est redemandé
 	preuveFraiche  = 5 * time.Minute // comptes, clés, serveur : preuve toute récente
 	dureeDefi      = 2 * time.Minute
+	dureeAjout     = 10 * time.Minute // le temps de recevoir un code par email entre les deux
 	maxDefis       = 200
 	routeDefi      = "/api/appareils/defi"
 	routeOuvrir    = "/api/appareils/ouvrir"
@@ -72,7 +73,11 @@ func (d *defis) creer(now time.Time, email, jeton, usage string) (string, error)
 	if len(d.m) >= maxDefis {
 		return "", errOccupe
 	}
-	d.m[n] = defi{email, jeton, usage, now.Add(dureeDefi)}
+	duree := dureeDefi
+	if usage == "ajouter" {
+		duree = dureeAjout
+	}
+	d.m[n] = defi{email, jeton, usage, now.Add(duree)}
 	return n, nil
 }
 
