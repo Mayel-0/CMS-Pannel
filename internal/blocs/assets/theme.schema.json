@@ -1,0 +1,651 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Design",
+  "x-design": true,
+  "additionalProperties": false,
+  "required": [
+    "couleurs",
+    "textes",
+    "formes",
+    "boutons",
+    "page"
+  ],
+  "properties": {
+    "couleurs": {
+      "type": "object",
+      "title": "Couleurs",
+      "additionalProperties": false,
+      "properties": {
+        "fond": {
+          "type": "string",
+          "title": "Fond",
+          "description": "Derrière toute la page.",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "surface": {
+          "type": "string",
+          "title": "Fond doux",
+          "description": "Cartes, pied de page, blocs mis en avant.",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "texte": {
+          "type": "string",
+          "title": "Texte",
+          "description": "Titres et paragraphes.",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accent": {
+          "type": "string",
+          "title": "Couleur principale",
+          "description": "Boutons et liens.",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "doux": {
+          "type": "string",
+          "title": "Texte discret",
+          "description": "Légendes et petites précisions.",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "trait": {
+          "type": "string",
+          "title": "Traits",
+          "description": "Lignes et bordures.",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      },
+      "required": [
+        "fond",
+        "surface",
+        "texte",
+        "accent",
+        "doux",
+        "trait"
+      ]
+    },
+    "textes": {
+      "type": "object",
+      "title": "Textes",
+      "additionalProperties": false,
+      "properties": {
+        "titres": {
+          "type": "string",
+          "title": "Écriture des titres",
+          "enum": [
+            "bricolage",
+            "atkinson",
+            "outfit",
+            "nunito",
+            "lora",
+            "playfair",
+            "caveat",
+            "systeme",
+            "classique"
+          ],
+          "x-enumLabels": {
+            "bricolage": "Bricolage, d'atelier",
+            "atkinson": "Atkinson, très lisible",
+            "outfit": "Outfit, géométrique",
+            "nunito": "Nunito, toute ronde",
+            "lora": "Lora, de livre",
+            "playfair": "Playfair, élégante",
+            "caveat": "Caveat, à la main",
+            "systeme": "Celle de l'appareil",
+            "classique": "Classique, avec empattements"
+          },
+          "x-widget": "police"
+        },
+        "corps": {
+          "type": "string",
+          "title": "Écriture des textes",
+          "enum": [
+            "bricolage",
+            "atkinson",
+            "outfit",
+            "nunito",
+            "lora",
+            "playfair",
+            "systeme",
+            "classique"
+          ],
+          "x-enumLabels": {
+            "bricolage": "Bricolage, d'atelier",
+            "atkinson": "Atkinson, très lisible",
+            "outfit": "Outfit, géométrique",
+            "nunito": "Nunito, toute ronde",
+            "lora": "Lora, de livre",
+            "playfair": "Playfair, élégante",
+            "systeme": "Celle de l'appareil",
+            "classique": "Classique, avec empattements"
+          },
+          "x-widget": "police"
+        },
+        "taille": {
+          "type": "integer",
+          "title": "Taille du texte",
+          "minimum": 14,
+          "maximum": 22,
+          "x-unite": "px"
+        },
+        "titre": {
+          "type": "integer",
+          "title": "Taille des titres",
+          "minimum": 70,
+          "maximum": 150,
+          "x-unite": "%"
+        },
+        "graisse": {
+          "type": "string",
+          "title": "Épaisseur des titres",
+          "enum": [
+            "normale",
+            "grasse",
+            "tres-grasse"
+          ],
+          "x-enumLabels": {
+            "normale": "Fine",
+            "grasse": "Grasse",
+            "tres-grasse": "Très grasse"
+          }
+        },
+        "majuscules": {
+          "type": "boolean",
+          "title": "Titres en majuscules"
+        },
+        "interligne": {
+          "type": "string",
+          "title": "Espace entre les lignes",
+          "enum": [
+            "serre",
+            "normal",
+            "aere"
+          ],
+          "x-enumLabels": {
+            "serre": "Serré",
+            "normal": "Normal",
+            "aere": "Aéré"
+          }
+        }
+      }
+    },
+    "formes": {
+      "type": "object",
+      "title": "Cartes et photos",
+      "additionalProperties": false,
+      "properties": {
+        "arrondi": {
+          "type": "integer",
+          "title": "Coins arrondis",
+          "minimum": 0,
+          "maximum": 40,
+          "x-unite": "px"
+        },
+        "bordure": {
+          "type": "integer",
+          "title": "Bordure",
+          "minimum": 0,
+          "maximum": 8,
+          "x-unite": "px"
+        },
+        "ombre": {
+          "type": "string",
+          "title": "Ombre",
+          "enum": [
+            "aucune",
+            "legere",
+            "marquee"
+          ],
+          "x-enumLabels": {
+            "aucune": "Aucune",
+            "legere": "Légère",
+            "marquee": "Marquée"
+          }
+        }
+      }
+    },
+    "boutons": {
+      "type": "object",
+      "title": "Boutons",
+      "additionalProperties": false,
+      "properties": {
+        "forme": {
+          "type": "string",
+          "title": "Forme",
+          "enum": [
+            "plein",
+            "contour",
+            "souligne"
+          ],
+          "x-enumLabels": {
+            "plein": "Plein",
+            "contour": "Contour",
+            "souligne": "Souligné"
+          }
+        },
+        "arrondi": {
+          "type": "integer",
+          "title": "Coins arrondis",
+          "minimum": 0,
+          "maximum": 40,
+          "x-unite": "px"
+        },
+        "bordure": {
+          "type": "integer",
+          "title": "Bordure",
+          "minimum": 0,
+          "maximum": 6,
+          "x-unite": "px"
+        },
+        "taille": {
+          "type": "string",
+          "title": "Taille",
+          "enum": [
+            "petite",
+            "normale",
+            "grande"
+          ],
+          "x-enumLabels": {
+            "petite": "Petite",
+            "normale": "Normale",
+            "grande": "Grande"
+          }
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "title": "Page",
+      "additionalProperties": false,
+      "properties": {
+        "largeur": {
+          "type": "integer",
+          "title": "Largeur du contenu",
+          "minimum": 720,
+          "maximum": 1600,
+          "x-unite": "px"
+        },
+        "espace": {
+          "type": "integer",
+          "title": "Espace entre les blocs",
+          "minimum": 0,
+          "maximum": 120,
+          "x-unite": "px"
+        },
+        "haut": {
+          "type": "string",
+          "title": "Haut de page",
+          "enum": [
+            "site",
+            "doux",
+            "accent",
+            "inverse"
+          ],
+          "x-enumLabels": {
+            "site": "Comme le site",
+            "doux": "Fond doux",
+            "accent": "Couleur principale",
+            "inverse": "Inversé"
+          }
+        },
+        "placement": {
+          "type": "string",
+          "title": "Logo et menu",
+          "enum": [
+            "gauche",
+            "centre"
+          ],
+          "x-enumLabels": {
+            "gauche": "De chaque côté",
+            "centre": "Au centre"
+          }
+        },
+        "bas": {
+          "type": "string",
+          "title": "Pied de page",
+          "enum": [
+            "site",
+            "doux",
+            "accent",
+            "inverse"
+          ],
+          "x-enumLabels": {
+            "site": "Comme le site",
+            "doux": "Fond doux",
+            "accent": "Couleur principale",
+            "inverse": "Inversé"
+          }
+        }
+      }
+    }
+  },
+  "x-modeles": [
+    {
+      "id": "foret",
+      "nom": "Forêt",
+      "design": {
+        "couleurs": {
+          "fond": "#F7F8F3",
+          "surface": "#E8ECE0",
+          "texte": "#18211C",
+          "doux": "#4A574F",
+          "accent": "#1F5A41",
+          "trait": "#CDD5C8"
+        },
+        "textes": {
+          "titres": "bricolage",
+          "corps": "atkinson",
+          "taille": 17,
+          "titre": 100,
+          "graisse": "grasse",
+          "majuscules": false,
+          "interligne": "normal"
+        },
+        "formes": {
+          "arrondi": 6,
+          "bordure": 0,
+          "ombre": "aucune"
+        },
+        "boutons": {
+          "forme": "plein",
+          "arrondi": 6,
+          "bordure": 2,
+          "taille": "normale"
+        },
+        "page": {
+          "largeur": 1120,
+          "espace": 36,
+          "haut": "site",
+          "placement": "gauche",
+          "bas": "doux"
+        }
+      }
+    },
+    {
+      "id": "ardoise",
+      "nom": "Ardoise",
+      "design": {
+        "couleurs": {
+          "fond": "#F5F7F9",
+          "surface": "#E3E9EF",
+          "texte": "#1A222D",
+          "doux": "#4B586A",
+          "accent": "#2B4C7E",
+          "trait": "#CBD5DF"
+        },
+        "textes": {
+          "titres": "outfit",
+          "corps": "atkinson",
+          "taille": 17,
+          "titre": 100,
+          "graisse": "normale",
+          "majuscules": false,
+          "interligne": "normal"
+        },
+        "formes": {
+          "arrondi": 2,
+          "bordure": 0,
+          "ombre": "aucune"
+        },
+        "boutons": {
+          "forme": "plein",
+          "arrondi": 2,
+          "bordure": 2,
+          "taille": "normale"
+        },
+        "page": {
+          "largeur": 1120,
+          "espace": 44,
+          "haut": "site",
+          "placement": "gauche",
+          "bas": "doux"
+        }
+      }
+    },
+    {
+      "id": "brique",
+      "nom": "Brique",
+      "design": {
+        "couleurs": {
+          "fond": "#FFFFFF",
+          "surface": "#F6EEEA",
+          "texte": "#241815",
+          "doux": "#65514A",
+          "accent": "#A63A24",
+          "trait": "#E3D3CC"
+        },
+        "textes": {
+          "titres": "lora",
+          "corps": "lora",
+          "taille": 17,
+          "titre": 100,
+          "graisse": "grasse",
+          "majuscules": false,
+          "interligne": "normal"
+        },
+        "formes": {
+          "arrondi": 0,
+          "bordure": 1,
+          "ombre": "aucune"
+        },
+        "boutons": {
+          "forme": "plein",
+          "arrondi": 0,
+          "bordure": 2,
+          "taille": "normale"
+        },
+        "page": {
+          "largeur": 1040,
+          "espace": 36,
+          "haut": "site",
+          "placement": "gauche",
+          "bas": "doux"
+        }
+      }
+    },
+    {
+      "id": "prune",
+      "nom": "Prune",
+      "design": {
+        "couleurs": {
+          "fond": "#FBF8FA",
+          "surface": "#F0E6EC",
+          "texte": "#251822",
+          "doux": "#624E5C",
+          "accent": "#6E2A55",
+          "trait": "#DFCFD9"
+        },
+        "textes": {
+          "titres": "playfair",
+          "corps": "nunito",
+          "taille": 17,
+          "titre": 110,
+          "graisse": "normale",
+          "majuscules": false,
+          "interligne": "normal"
+        },
+        "formes": {
+          "arrondi": 18,
+          "bordure": 0,
+          "ombre": "aucune"
+        },
+        "boutons": {
+          "forme": "plein",
+          "arrondi": 40,
+          "bordure": 2,
+          "taille": "normale"
+        },
+        "page": {
+          "largeur": 1120,
+          "espace": 52,
+          "haut": "site",
+          "placement": "centre",
+          "bas": "doux"
+        }
+      }
+    },
+    {
+      "id": "mer",
+      "nom": "Mer",
+      "design": {
+        "couleurs": {
+          "fond": "#F4F9F9",
+          "surface": "#DFECEC",
+          "texte": "#10262A",
+          "doux": "#43595D",
+          "accent": "#0B6370",
+          "trait": "#C5D8D9"
+        },
+        "textes": {
+          "titres": "nunito",
+          "corps": "nunito",
+          "taille": 17,
+          "titre": 100,
+          "graisse": "tres-grasse",
+          "majuscules": false,
+          "interligne": "normal"
+        },
+        "formes": {
+          "arrondi": 22,
+          "bordure": 0,
+          "ombre": "aucune"
+        },
+        "boutons": {
+          "forme": "plein",
+          "arrondi": 40,
+          "bordure": 2,
+          "taille": "normale"
+        },
+        "page": {
+          "largeur": 1120,
+          "espace": 36,
+          "haut": "site",
+          "placement": "gauche",
+          "bas": "doux"
+        }
+      }
+    },
+    {
+      "id": "nuit",
+      "nom": "Nuit",
+      "design": {
+        "couleurs": {
+          "fond": "#15191F",
+          "surface": "#20262F",
+          "texte": "#EEF0F3",
+          "doux": "#B3BBC6",
+          "accent": "#F0B44A",
+          "trait": "#3A424E"
+        },
+        "textes": {
+          "titres": "bricolage",
+          "corps": "atkinson",
+          "taille": 17,
+          "titre": 112,
+          "graisse": "grasse",
+          "majuscules": false,
+          "interligne": "normal"
+        },
+        "formes": {
+          "arrondi": 6,
+          "bordure": 0,
+          "ombre": "aucune"
+        },
+        "boutons": {
+          "forme": "contour",
+          "arrondi": 6,
+          "bordure": 2,
+          "taille": "normale"
+        },
+        "page": {
+          "largeur": 1120,
+          "espace": 36,
+          "haut": "site",
+          "placement": "gauche",
+          "bas": "doux"
+        }
+      }
+    },
+    {
+      "id": "affiche",
+      "nom": "Affiche",
+      "design": {
+        "couleurs": {
+          "fond": "#FFE14D",
+          "surface": "#FFF0A3",
+          "texte": "#141414",
+          "doux": "#4A4420",
+          "accent": "#141414",
+          "trait": "#141414"
+        },
+        "textes": {
+          "titres": "bricolage",
+          "corps": "atkinson",
+          "taille": 17,
+          "titre": 130,
+          "graisse": "tres-grasse",
+          "majuscules": true,
+          "interligne": "normal"
+        },
+        "formes": {
+          "arrondi": 0,
+          "bordure": 3,
+          "ombre": "aucune"
+        },
+        "boutons": {
+          "forme": "plein",
+          "arrondi": 0,
+          "bordure": 3,
+          "taille": "normale"
+        },
+        "page": {
+          "largeur": 1280,
+          "espace": 36,
+          "haut": "inverse",
+          "placement": "gauche",
+          "bas": "inverse"
+        }
+      }
+    },
+    {
+      "id": "marche",
+      "nom": "Marché",
+      "design": {
+        "couleurs": {
+          "fond": "#FFFFFF",
+          "surface": "#E9F1E1",
+          "texte": "#1C2A17",
+          "doux": "#4F5F48",
+          "accent": "#B3261E",
+          "trait": "#CFDDC4"
+        },
+        "textes": {
+          "titres": "caveat",
+          "corps": "nunito",
+          "taille": 17,
+          "titre": 125,
+          "graisse": "tres-grasse",
+          "majuscules": false,
+          "interligne": "normal"
+        },
+        "formes": {
+          "arrondi": 14,
+          "bordure": 0,
+          "ombre": "aucune"
+        },
+        "boutons": {
+          "forme": "plein",
+          "arrondi": 14,
+          "bordure": 2,
+          "taille": "normale"
+        },
+        "page": {
+          "largeur": 1120,
+          "espace": 36,
+          "haut": "doux",
+          "placement": "gauche",
+          "bas": "accent"
+        }
+      }
+    }
+  ]
+}

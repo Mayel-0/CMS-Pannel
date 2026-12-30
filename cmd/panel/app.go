@@ -100,7 +100,7 @@ func assemble(c appConfig, accts *accounts.Store) (*app, error) {
 		if !ok {
 			return nil, false
 		}
-		s, err := store.NewLocal(cible.Dir)
+		s, err := st.Fichiers(cible)
 		return s, err == nil
 	}
 	pub := publishingFromEnv(c.reg, st, c.mailer)

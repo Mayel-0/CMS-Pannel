@@ -108,7 +108,7 @@ describe('blocs', () => {
     render(<Banc />)
     await userEvent.click(screen.getByRole('button', { name: 'Ajouter un bloc' }))
     await userEvent.click(screen.getByRole('button', { name: /^Texte\s*Un ou/ }))
-    await userEvent.type(screen.getByLabelText('Texte', { selector: 'textarea' }), 'Coucou')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Texte' }), 'Coucou')
     await userEvent.click(screen.getByRole('button', { name: /Tous les blocs/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Monter « Texte »' }))
     expect(contenu().map((b) => [b.type, b.texte])).toEqual([['texte', 'Coucou'], ['titre', 'Bonjour']])

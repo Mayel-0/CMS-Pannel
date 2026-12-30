@@ -68,7 +68,7 @@ var (
 	idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,59}$`)
 	// urlPattern : une page du site, ou une adresse https (jamais javascript:, ni « //autre-site »).
 	urlPattern = regexp.MustCompile(`^(?:|/|/[^/\\\s"'<>][^\\\s"'<>]*|https://[^\s"'<>]+)$`)
-	reserves   = map[string]bool{GlobalID: true, "manifest": true, "schema": true, "uploads": true, "polices": true, "style": true, "content": true}
+	reserves   = map[string]bool{GlobalID: true, "manifest": true, "schema": true, "uploads": true, "polices": true, "style": true, "styles": true, "content": true}
 )
 
 // Lire décode un manifeste.
@@ -147,13 +147,27 @@ func (m Manifeste) libre(base string) string {
 	}
 }
 
+// AvecDesign ajoute la page « Design » aux sites d'avant la v1.8.
+func (m *Manifeste) AvecDesign() {
+	if _, ok := m.Page(DesignID); ok || !m.Constructeur {
+		return
+	}
+	m.Pages = append(m.Pages, Page{ID: DesignID, Label: "Design", File: designFile, Schema: themeSchemaFile})
+}
+
 // Ajouter crée une page à partir d'un modèle, avant « Infos du site ». Renvoie les fichiers à écrire.
 func (m *Manifeste) Ajouter(label, modele string) (Page, map[string][]byte, error) {
 	label, ok := Label(label, maxLabel)
 	if !ok {
 		return Page{}, nil, ErrLabel
 	}
-	if len(m.Pages) > MaxPages { // « Infos du site » ne compte pas
+	pages := 0
+	for _, q := range m.Pages {
+		if q.Blocs {
+			pages++
+		}
+	}
+	if pages >= MaxPages {
 		return Page{}, nil, ErrTropDePages
 	}
 	id := m.libre(Slug(label))
@@ -164,8 +178,9 @@ func (m *Manifeste) Ajouter(label, modele string) (Page, map[string][]byte, erro
 	p.Masque = modele == "mentions"
 	at := len(m.Pages)
 	for i, q := range m.Pages {
-		if q.ID == GlobalID {
+		if q.ID == GlobalID || q.ID == DesignID {
 			at = i
+			break
 		}
 	}
 	m.Pages = append(m.Pages[:at], append([]Page{p}, m.Pages[at:]...)...)
@@ -190,7 +205,8 @@ func Creer(d Demande) (map[string][]byte, error) {
 	m := Manifeste{SchemaVersion: 1, Constructeur: true, Pages: []Page{
 		{ID: GlobalID, Label: "Infos du site", File: "global.json", Schema: siteSchemaFile},
 	}}
-	files := map[string][]byte{"content/global.json": Encoder(infosDe(d))}
+	m.AvecDesign()
+	files := map[string][]byte{"content/global.json": Encoder(infosDe(d)), DesignPath: Encoder(DesignDe(d.Theme))}
 	for _, np := range append([]NouvellePage{{Label: "Accueil", Modele: "accueil"}}, d.Pages...) {
 		_, f, err := m.Ajouter(np.Label, np.Modele)
 		if err != nil {
@@ -209,12 +225,12 @@ func Creer(d Demande) (map[string][]byte, error) {
 
 // SchemaInterne dit si un schéma est exactement un de ceux du panel : son coût est connu, il n'est pas à vérifier.
 func SchemaInterne(raw []byte) bool {
-	return bytes.Equal(raw, pageSchema) || bytes.Equal(raw, siteSchema)
+	return bytes.Equal(raw, pageSchema) || bytes.Equal(raw, siteSchema) || egalSchema(raw)
 }
 
 // Schemas renvoie les schémas à jour, réécrits à chaque changement de structure du site.
 func Schemas() map[string][]byte {
-	return map[string][]byte{"content/" + pageSchemaFile: pageSchema, "content/" + siteSchemaFile: siteSchema}
+	return map[string][]byte{"content/" + pageSchemaFile: pageSchema, "content/" + siteSchemaFile: siteSchema, "content/" + themeSchemaFile: themeSchema}
 }
 
 // Valide dit si un manifeste venu d'ailleurs (import) est utilisable : identifiants et chemins simples.

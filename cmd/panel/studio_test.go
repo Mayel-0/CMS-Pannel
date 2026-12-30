@@ -596,7 +596,7 @@ func TestSiteEnFichiers(t *testing.T) {
 	for _, p := range pages {
 		ordre = append(ordre, p.(map[string]any)["id"].(string))
 	}
-	if strings.Join(ordre, " ") != "accueil contact-2 contact nos-produits global" {
+	if strings.Join(ordre, " ") != "accueil contact-2 contact nos-produits global design--site" {
 		t.Errorf("ordre des pages : %v", ordre)
 	}
 	c.ok("DELETE", "/api/pages/contact-2"+q, nil)
@@ -739,7 +739,7 @@ func TestReprendreUnDepotOuEnCreerUn(t *testing.T) {
 	admin.refuse(409, "POST", "/api/sites", pris) // jamais d'écrasement silencieux
 	pris["recuperer"] = true
 	id := admin.ok("POST", "/api/sites", pris)["id"].(string)
-	if n := len(admin.ok("GET", "/api/site?site="+id, nil)["pages"].([]any)); n != 2 {
+	if n := len(admin.ok("GET", "/api/site?site="+id, nil)["pages"].([]any)); n != 3 {
 		t.Errorf("%d pages reprises", n)
 	}
 	admin.refuse(409, "POST", "/api/sites", map[string]any{"nom": "Trois", "mode": "github", "depot": "testeur/vide", "recuperer": true})

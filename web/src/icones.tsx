@@ -37,6 +37,15 @@ const DESSINS = {
   poubelle: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />,
   copier: <><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="1.5" /><path d="M15.5 8.5V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9.500a1 1 0 0 0 1 1h3.500" /></>,
   telecharger: <path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M4.500 19.500h15" />,
+  lien: <path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1.200 1.200M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1.200-1.200" />,
+  gomme: <path d="M9 19.500h11M5 15.500l8.500-9.500a1.500 1.500 0 0 1 2.200 0l3.300 3.300a1.500 1.500 0 0 1 0 2.200L11.500 19.500H9z" />,
+  palette: <><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.600 0 2-1.100 1.500-2.200-.6-1.400.2-2.800 1.800-2.800h2.200a3 3 0 0 0 3-3c0-5-3.800-9-8.500-9z" /><circle className="a" cx="8" cy="11" r="1.500" /><circle className="a" cx="12" cy="7.800" r="1.500" /><circle className="a" cx="16" cy="10.500" r="1.500" /></>,
+  textes: <><path d="M4 6V4.500h11V6M9.500 4.500V18M7 18h5" /><path d="M14.500 12v-1h6v1M17.500 11v7M16 18h3" /></>,
+  bouton: <><rect x="3" y="7.500" width="18" height="9" rx="4.500" /><path d="M8.500 12h7" /></>,
+  sante: <><path d="M3 12.500h4l2.500-6 4 11 2.500-5H21" /></>,
+  serveur: <><rect x="4" y="4" width="16" height="7" rx="1.500" /><rect x="4" y="13" width="16" height="7" rx="1.500" /><circle className="a" cx="8" cy="7.500" r="1.200" /><circle className="a" cx="8" cy="16.500" r="1.200" /></>,
+  doigt: <><path d="M6.500 17.500c.6-1.700.8-3.400.8-5.200a4.700 4.700 0 0 1 9.400 0c0 1.700-.1 3.300-.4 4.900M12 12.300c0 3-.5 5.500-1.600 7.900M4.500 8.500A8.500 8.500 0 0 1 12 4a8.500 8.500 0 0 1 7.700 5.200M14.300 20c.3-.8.500-1.500.700-2.300" /></>,
+  relancer: <><path d="M20 12a8 8 0 1 1-2.500-5.800L20 8.500" /><path d="M20 4v4.500h-4.500" /></>,
 } satisfies Record<string, ReactNode>
 
 export type NomIcone = keyof typeof DESSINS

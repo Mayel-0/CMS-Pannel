@@ -132,7 +132,7 @@ export type SiteVu = {
 export type Modele = { id: string; nom: string; aide: string; coche?: boolean }
 export type Moi = {
   email: string; role: Role; local: boolean
-  sites?: SiteVu[]; modeles?: Modele[]; limites?: { sites: number }; github?: { login: string; appareil: boolean }
+  sites?: SiteVu[]; modeles?: Modele[]; designs?: { id: string; nom: string; design: import('./design').Design }[]; limites?: { sites: number }; github?: { login: string; appareil: boolean }
 }
 export const getMoi = () => get<Moi>('/api/moi')
 
@@ -162,8 +162,9 @@ export const reglerPage = (id: string, r: { nom?: string; masque?: boolean; plac
 export const supprimerPage = (id: string, csrf: string) => json<Message>('DELETE', duSite(`/api/pages/${encodeURIComponent(id)}`), csrf)
 export const restaurer = (version: string, csrf: string) => json<Message>('POST', duSite(`/api/versions/${encodeURIComponent(version)}/restaurer`), csrf)
 
-export type Rendu = { html: string; variables: Record<string, string> }
-export const apercu = (page: string, contenu: unknown, csrf: string) => json<Rendu>('POST', duSite('/api/apercu'), csrf, { page, contenu })
+export type Rendu = { html: string; css: string }
+// sur : page où montrer un design ou des infos du site en cours de réglage.
+export const apercu = (page: string, contenu: unknown, csrf: string, sur = '') => json<Rendu>('POST', duSite('/api/apercu'), csrf, { page, contenu, sur })
 
 export const connecterGitHub = (jeton: string, csrf: string) => json<{ login: string }>('PUT', '/api/github', csrf, { jeton })
 export const oublierGitHub = (csrf: string) => json<Message>('DELETE', '/api/github', csrf)

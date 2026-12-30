@@ -9,11 +9,6 @@
       "description": "Le nom, le logo et la phrase du pied de page.",
       "x-icone": "vitrine"
     },
-    "style": {
-      "title": "Couleurs et style",
-      "description": "L'allure de tout le site.",
-      "x-icone": "rouleau"
-    },
     "contact": {
       "title": "Coordonnées",
       "description": "Écrites une fois, reprises partout.",
@@ -62,7 +57,8 @@
         "mer": "Mer",
         "nuit": "Nuit (fond sombre)"
       },
-      "x-groupe": "style"
+      "x-groupe": "style",
+      "x-cache": true
     },
     "couleur": {
       "type": "string",
@@ -70,7 +66,8 @@
       "description": "Vide : celle de l'ambiance. La couleur du texte des boutons s'adapte pour rester lisible.",
       "pattern": "^(#[0-9a-fA-F]{6})?$",
       "x-widget": "couleur",
-      "x-groupe": "style"
+      "x-groupe": "style",
+      "x-cache": true
     },
     "police": {
       "type": "string",
@@ -85,7 +82,8 @@
         "classique": "Classique, avec empattements",
         "sobre": "Sobre"
       },
-      "x-groupe": "style"
+      "x-groupe": "style",
+      "x-cache": true
     },
     "coins": {
       "type": "string",
@@ -100,7 +98,8 @@
         "doux": "Légèrement arrondis",
         "ronds": "Ronds"
       },
-      "x-groupe": "style"
+      "x-groupe": "style",
+      "x-cache": true
     },
     "telephone": {
       "type": "string",

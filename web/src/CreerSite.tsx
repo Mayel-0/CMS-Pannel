@@ -2,17 +2,13 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { creerSite, importerSite, type Moi } from './api'
 import { ChoixDepot, depotChoisi, type Depot } from './ChoixDepot'
 import { ConnexionGitHub } from './ConnexionGitHub'
+import { Vignette } from './DesignEditor'
 import { Icone } from './icones'
 import { messageOf } from './usePage'
 
 type Props = { moi: Moi; csrf: string; onGitHub: (login: string) => void; onCree: (id: string) => void; onRetour: () => void }
 type Origine = 'neuf' | 'reprise'
 
-// Mêmes couleurs que internal/blocs/rendu.go : fond, fond teinté, couleur principale.
-const AMBIANCES = [
-  ['foret', 'Forêt', '#F7F8F3', '#E8ECE0', '#1F5A41'], ['ardoise', 'Ardoise', '#F5F7F9', '#E3E9EF', '#2B4C7E'], ['brique', 'Brique', '#FFFFFF', '#F6EEEA', '#A63A24'],
-  ['prune', 'Prune', '#FBF8FA', '#F0E6EC', '#6E2A55'], ['mer', 'Mer', '#F4F9F9', '#DFECEC', '#0B6370'], ['nuit', 'Nuit', '#15191F', '#20262F', '#F0B44A'],
-]
 const MAX_VIDES = 10
 
 // Un seul écran, dans l'ordre des décisions : où enregistrer, puis quoi mettre dedans.
@@ -115,13 +111,13 @@ export function CreerSite({ moi, csrf, onGitHub, onCree, onRetour }: Props) {
 
         {!reprise && (
           <fieldset className="creation__part">
-            <legend>Quelle ambiance ?</legend>
+            <legend>Quel design ?</legend>
+            <p className="champ__aide">Tout se change ensuite : couleurs, écritures, formes, espaces.</p>
             <div className="ambiances">
-              {AMBIANCES.map(([v, n, fond, teinte, couleur]) => (
-                <label key={v} className="ambiance">
-                  <input type="radio" name={`${id}-theme`} checked={theme === v} onChange={() => setTheme(v)} className="sr-only" />
-                  <svg viewBox="0 0 120 72" aria-hidden="true"><path fill={fond} d="M0 0h120v72H0z" /><path fill={teinte} d="M0 44h120v28H0z" /><path fill={couleur} d="M12 14h52v8H12zM12 30h26v8H12z" /></svg>
-                  <span>{n}</span>
+              {(moi.designs ?? []).map((d) => (
+                <label key={d.id} className="ambiance">
+                  <input type="radio" name={`${id}-theme`} checked={theme === d.id} onChange={() => setTheme(d.id)} className="sr-only" />
+                  <Vignette d={d.design} /><span>{d.nom}</span>
                 </label>
               ))}
             </div>

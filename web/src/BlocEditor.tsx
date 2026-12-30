@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PageData } from './api'
 import { blocsDe, champsDe, nouveauBloc, nouvelId, resume, typesDe, type Bloc, type TypeDeBloc } from './blocs'
+import { Apparence } from './Apparence'
 import { Fields, FormField, MoreSettings, SectionIcon } from './FormField'
 import { Icone, iconeDeBloc } from './icones'
 import { move } from './produits'
@@ -19,6 +20,8 @@ type Props = {
   onPages?: () => void // gestion des pages, pour qui gère le site
 }
 
+const sansCle = (b: Bloc): Bloc => { if (b.apparence !== undefined) return b; const { apparence: _, ...reste } = b; return reste as Bloc }
+
 export function BlocEditor({ data, label, content, view, onView, onChange, onSurvol, onPages }: Props) {
   const valeur = (content ?? {}) as Record<string, unknown>
   const blocs = blocsDe(content)
@@ -28,6 +31,7 @@ export function BlocEditor({ data, label, content, view, onView, onChange, onSur
   const set = (next: Bloc[]) => onChange({ ...valeur, blocs: next })
   const typeDe = (b: Bloc) => types.find((t) => t.type === b.type)
   const racine = useRef<HTMLDivElement>(null)
+  const [onglet, setOnglet] = useState<'contenu' | 'style'>('contenu')
   const avant = useRef(view)
 
   // Le focus suit la vue : titre du bloc ouvert, ou retour sur la ligne quittée.
@@ -49,6 +53,7 @@ export function BlocEditor({ data, label, content, view, onView, onChange, onSur
   }
   if (mode === 'blocs' && blocs[i]) {
     const b = blocs[i], t = typeDe(b)
+    const apparence = t?.schema.properties?.apparence ? data.schema.$defs?.style : undefined
     return (
       <div ref={racine}>
         <section className="reglages" aria-labelledby="reglages-titre" key={b.id}>
@@ -58,9 +63,21 @@ export function BlocEditor({ data, label, content, view, onView, onChange, onSur
               <span className="etiquette__oeillet"><Icone nom={iconeDeBloc(t?.icone)} /></span>
               <h2 id="reglages-titre" tabIndex={-1}>{t?.nom ?? 'Bloc inconnu'}</h2>
             </div>
-            {t?.aide && <p className="reglages__aide">{t.aide}</p>}
+            {t?.aide && onglet === 'contenu' && <p className="reglages__aide">{t.aide}</p>}
+            {t && apparence && (
+              <div className="volets" role="tablist" aria-label="Réglages du bloc">
+                {(['contenu', 'style'] as const).map((o) => (
+                  <button key={o} type="button" role="tab" id={`volet-${o}`} aria-selected={onglet === o} aria-controls="volet" tabIndex={onglet === o ? 0 : -1} onClick={() => setOnglet(o)}
+                    onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = o === 'contenu' ? 'style' : 'contenu'; setOnglet(n); document.getElementById(`volet-${n}`)?.focus() } }}>
+                    <Icone nom={o === 'contenu' ? 'textes' : 'palette'} />{o === 'contenu' ? 'Contenu' : 'Style'}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="champs">
+          {t && apparence && onglet === 'style' ? <div role="tabpanel" id="volet" aria-labelledby="volet-style">
+            <Apparence path={`blocs.${i}.apparence`} schema={apparence} type={b.type} value={b.apparence} onChange={(v) => set(blocs.map((x, j) => (j === i ? sansCle({ ...x, apparence: v }) : x)))} />
+          </div> : <div className="champs" role={t && apparence ? 'tabpanel' : undefined} id="volet" aria-labelledby={t && apparence ? 'volet-contenu' : undefined}>
             {t
               ? <SectionIcon.Provider value={iconeDeBloc(t.icone)}>
                   <Fields path={`blocs.${i}`} schema={champsDe(t.schema)} value={b} onChange={(v) => set(blocs.map((x, j) => (j === i ? (v as Bloc) : x)))} />
@@ -71,7 +88,7 @@ export function BlocEditor({ data, label, content, view, onView, onChange, onSur
               <button type="button" className="bouton-clair" onClick={() => { set([...blocs.slice(0, i + 1), { ...b, id: nouvelId(blocs) }, ...blocs.slice(i + 1)]); onView(`blocs.${i + 1}`) }}><Icone nom="copier" />Dupliquer</button>
               <button type="button" className="bouton-clair bouton-danger" onClick={() => { set(blocs.filter((_, j) => j !== i)); onView(null) }}><Icone nom="poubelle" />Retirer ce bloc</button>
             </div>
-          </div>
+          </div>}
         </section>
       </div>
     )

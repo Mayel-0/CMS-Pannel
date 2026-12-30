@@ -1,10 +1,12 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { ApercuBlocs } from './ApercuBlocs'
-import { getHistory, getSite, type Modele, type PageData, type Site } from './api'
+import { getHistory, getPage, getSite, type Modele, type PageData, type Site } from './api'
 import { BlocEditor } from './BlocEditor'
 import { estEnBlocs } from './blocs'
 import { PagesDuSite } from './champs'
 import { CsrfContext } from './csrf'
+import { DESIGN_PAGE, DesignContext, type Design } from './design'
+import { DesignEditor } from './DesignEditor'
 import { EditorHeader, GLOBAL_LABEL, GLOBAL_PAGE, SaveButton, SaveStatus, UndoRedo } from './EditorHeader'
 import { Fields, FormField, MoreSettings, PageValues, SectionIcon } from './FormField'
 import { GestionPages } from './GestionPages'
@@ -92,6 +94,8 @@ export function Editor({ csrf, email = '', onLogout = () => undefined, modeles =
   const [section, setSection] = useState<string | null>(null)
   const [gererPages, setGererPages] = useState(false)
   const [survolBloc, setSurvolBloc] = useState<number | null>(null)
+  const [design, setDesign] = useState<Design | null>(null) // design enregistré, repris par les blocs
+  const [surPage, setSurPage] = useState<string | null>(null) // dernière page ouverte : le design se règle en la regardant
   const [pending, setPending] = useState<string | null>(null) // champ à ouvrir après le rendu (clic sur le site)
 
   // Le repère et la section ouverte repartent de zéro à chaque page.
@@ -107,10 +111,19 @@ export function Editor({ csrf, email = '', onLogout = () => undefined, modeles =
     getSite()
       .then((data) => {
         setSite({ state: 'ok', data })
-        setCurrent(data.pages.find((p) => p.id !== GLOBAL_PAGE)?.id ?? data.pages[0]?.id ?? null)
+        setCurrent(data.pages.find((p) => p.id !== GLOBAL_PAGE && p.id !== DESIGN_PAGE)?.id ?? data.pages[0]?.id ?? null)
       })
       .catch((e) => setSite({ state: 'error', message: messageOf(e) }))
   }, [])
+
+  const aUnDesign = site.state === 'ok' && site.data.constructeur === true && site.data.pages.some((p) => p.id === DESIGN_PAGE)
+  useEffect(() => {
+    if (!aUnDesign || (current === DESIGN_PAGE && save.kind !== 'ok')) return
+    let alive = true
+    getPage(DESIGN_PAGE).then((d) => { if (alive) setDesign(d.content as Design) }).catch(() => undefined) // sans lui, les blocs gardent des couleurs neutres
+    return () => { alive = false }
+  }, [aUnDesign, current === DESIGN_PAGE, save.kind === 'ok'])
+  useEffect(() => { if (current && current !== DESIGN_PAGE && current !== GLOBAL_PAGE) setSurPage(current) }, [current])
 
   // Après un changement de pages : relit la liste, et ouvre la page demandée (ou l'accueil si la page ouverte a disparu).
   async function rechargerPages(ouvrir?: string) {
@@ -134,6 +147,12 @@ export function Editor({ csrf, email = '', onLogout = () => undefined, modeles =
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  useEffect(() => {
+    window.addEventListener('editeur:annuler', undo)
+    window.addEventListener('editeur:retablir', redo)
+    return () => { window.removeEventListener('editeur:annuler', undo); window.removeEventListener('editeur:retablir', redo) }
+  }, [undo, redo])
+
   if (site.state === 'loading') return <main className="attente"><p>Chargement…</p></main>
   if (site.state === 'error') return <main className="attente"><p role="alert" className="erreur-champ">{site.message}</p></main>
 
@@ -153,6 +172,7 @@ export function Editor({ csrf, email = '', onLogout = () => undefined, modeles =
   const pick = (path: string) => { setPane('modifier'); setSection(path.split('.').slice(0, catalogue ? 2 : 1).join('.')); setPending(path) }
   const size = <SizeToggle mobile={mobile} onChange={setMobile} />
   const history = { canUndo: editing && canUndo, canRedo: editing && canRedo, onUndo: undo, onRedo: redo }
+  const enDesign = current === DESIGN_PAGE
   const pageLabel = current === GLOBAL_PAGE ? GLOBAL_LABEL : page.state === 'ok' ? page.data.label : ''
 
   return (
@@ -188,22 +208,24 @@ export function Editor({ csrf, email = '', onLogout = () => undefined, modeles =
                     </div>
                   </div>
                 )}
-                <PagesDuSite.Provider value={enBlocs ? pages : AUCUNE_PAGE}><PhotoRetirable.Provider value={enBlocs}>
+                <DesignContext.Provider value={enDesign ? (content as Design) : design}><PagesDuSite.Provider value={enBlocs ? pages : AUCUNE_PAGE}><PhotoRetirable.Provider value={enBlocs}>
                 {current === null ? <EmptyPage contact={contact} />
                   : page.state === 'loading' ? <Skeleton />
                   : page.state === 'error' ? <p role="alert" className="erreur-champ panneau__dedans">{page.message}</p>
                   : catalogue ? <Catalogue data={page.data} content={content} pages={pages} view={section} onView={setSection} onChange={update} />
+                  : page.data.schema['x-design'] ? <DesignEditor data={page.data} content={content} view={section} onView={setSection} onChange={update} prive={prive}
+                      retour={pages.find((p) => p.id === surPage)?.label} onRetour={() => openPage(surPage ?? pages[0].id)} />
                   : estEnBlocs(page.data.schema) ? <BlocEditor data={page.data} label={pageLabel} content={content} view={section} onView={setSection} onChange={update} onSurvol={setSurvolBloc}
                       onPages={gerePages ? () => guard(() => { discard(); setGererPages(true) }) : undefined} />
                   : <PageForm data={page.data} label={pageLabel} content={content} section={section} onSection={openSection}
                       onChange={update} onActive={setActive} onHover={setHover} contact={contact} interne={enBlocs}
                       onGlobal={hasGlobal && current !== GLOBAL_PAGE ? () => openPage(GLOBAL_PAGE) : undefined} />}
-                </PhotoRetirable.Provider></PagesDuSite.Provider>
+                </PhotoRetirable.Provider></PagesDuSite.Provider></DesignContext.Provider>
               </aside>
               {page.state === 'ok' && current && enBlocs && page.data.id === current && (
-                <ApercuBlocs key={current} pageId={current} label={pageLabel} content={content} mobile={mobile} survol={survolBloc} tools={narrow ? size : undefined}
+                <ApercuBlocs key={current} pageId={current} label={pageLabel} content={content} mobile={mobile} survol={survolBloc} tools={narrow ? size : undefined} sur={current === GLOBAL_PAGE || enDesign ? surPage ?? undefined : undefined}
                   actif={section?.startsWith('blocs.') ? Number(section.split('.')[1]) : null}
-                  onPick={(i) => { if (current === GLOBAL_PAGE) return; setPane('modifier'); setSection(`blocs.${i}`) }} />
+                  onPick={(i) => { if (current === GLOBAL_PAGE || enDesign) return; setPane('modifier'); setSection(`blocs.${i}`) }} />
               )}
               {page.state === 'ok' && current && !enBlocs && (
                 <Preview
@@ -287,7 +309,7 @@ function openField(path: string) {
   for (let d = field.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   field.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
-  field.querySelector<HTMLElement>('input:not([tabindex="-1"]), textarea, select, button')?.focus({ preventScroll: true })
+  field.querySelector<HTMLElement>('[contenteditable], input:not([tabindex="-1"]), textarea, select, button')?.focus({ preventScroll: true })
 }
 
 type FormProps = {

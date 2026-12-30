@@ -10,6 +10,7 @@ type Props = {
   label: string
   content: unknown
   mobile: boolean
+  sur?: string // page montrée quand on règle le design ou les infos du site
   actif: number | null // bloc ouvert dans le panneau
   survol: number | null
   tools?: ReactNode
@@ -20,7 +21,18 @@ type Props = {
 // allow-same-origin sert à charger la feuille et les photos du site avec la session, et à écrire dedans d'ici.
 const CADRE = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="/apercu/style.css"></head><body></body></html>'
 
-export function ApercuBlocs({ pageId, label, content, mobile, actif, survol, tools, onPick }: Props) {
+// Feuille du design et des blocs, construite d'ici : la politique de sécurité du panel interdit les <style> en ligne.
+function poserStyle(doc: Document, css: string) {
+  const vue = doc.defaultView as (Window & typeof globalThis) | null
+  if (!vue?.CSSStyleSheet?.prototype.replaceSync) return
+  const [ancienne] = doc.adoptedStyleSheets
+  if (ancienne) return ancienne.replaceSync(css)
+  const f = new vue.CSSStyleSheet()
+  f.replaceSync(css)
+  doc.adoptedStyleSheets = [f]
+}
+
+export function ApercuBlocs({ pageId, label, content, mobile, sur, actif, survol, tools, onPick }: Props) {
   const csrf = useContext(CsrfContext)
   const frame = useRef<HTMLIFrameElement>(null)
   const cadre = useRef<HTMLDivElement>(null)
@@ -36,20 +48,20 @@ export function ApercuBlocs({ pageId, label, content, mobile, actif, survol, too
     let alive = true
     const t = setTimeout(() => {
       premier.current = false
-      apercu(pageId, content, csrf)
+      apercu(pageId, content, csrf, sur)
         .then((r) => { if (alive) { setRendu(r); setErreur(false) } })
         .catch(() => alive && setErreur(true))
     }, premier.current ? 0 : DELAI)
     return () => { alive = false; clearTimeout(t) }
-  }, [pageId, content, csrf])
+  }, [pageId, content, csrf, sur])
 
-  // Pose le HTML et les couleurs dans le cadre ; la position de lecture est gardée.
+  // Pose le HTML et le design dans le cadre ; la position de lecture est gardée.
   useEffect(() => {
     const doc = frame.current?.contentDocument
     if (!charge || !rendu || !doc?.body) return
     const neuf = new DOMParser().parseFromString(rendu.html, 'text/html')
     doc.body.replaceChildren(...[...neuf.body.childNodes].map((n) => doc.importNode(n, true)))
-    for (const [k, v] of Object.entries(rendu.variables)) doc.documentElement.style.setProperty(k, v)
+    poserStyle(doc, rendu.css)
   }, [rendu, charge])
 
   useEffect(() => {

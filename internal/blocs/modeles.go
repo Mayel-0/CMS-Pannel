@@ -77,10 +77,6 @@ func contenuDe(modele, label string) o {
 }
 
 func infosDe(d Demande) o {
-	theme := d.Theme
-	if _, ok := themes[theme]; !ok {
-		theme = "foret"
-	}
-	return o{"nom": d.Nom, "logo": "", "slogan": "", "theme": theme, "couleur": "", "police": "atelier", "coins": "doux",
+	return o{"nom": d.Nom, "logo": "", "slogan": "",
 		"telephone": "", "email": "", "adresse": "", "horaires": []any{}, "reseaux": []any{}}
 }

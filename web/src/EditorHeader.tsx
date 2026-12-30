@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ManifestPage } from './api'
+import { DESIGN_PAGE } from './design'
 import { Icone, Marque } from './icones'
 import type { SaveState } from './usePage'
 
@@ -101,7 +102,9 @@ type Props = StateProps & HistoryProps & {
 export function EditorHeader(p: Props) {
   const hasGlobal = p.pages.some((pg) => pg.id === GLOBAL_PAGE)
   const catalogue = p.pages.find((pg) => pg.catalogue)
-  const choices = p.pages.filter((pg) => pg.id !== GLOBAL_PAGE && !pg.catalogue)
+  const design = p.pages.some((pg) => pg.id === DESIGN_PAGE)
+  const onDesign = p.current === DESIGN_PAGE
+  const choices = p.pages.filter((pg) => pg.id !== GLOBAL_PAGE && pg.id !== DESIGN_PAGE && !pg.catalogue)
   const onCatalogue = catalogue !== undefined && p.current === catalogue.id
   const canCancel = p.canEdit && p.changes > 0 && p.save.kind !== 'saving'
 
@@ -113,8 +116,8 @@ export function EditorHeader(p: Props) {
       </div>
       <div className="entete__page">
         <label htmlFor="choix-page">Page</label>
-        <select id="choix-page" className="select-sombre" value={onCatalogue ? '' : p.current ?? ''} onChange={(e) => e.target.value && p.onPage(e.target.value)}>
-          {(p.current === null || onCatalogue) && <option value="">— Choisir —</option>}
+        <select id="choix-page" className="select-sombre" value={onCatalogue || onDesign ? '' : p.current ?? ''} onChange={(e) => e.target.value && p.onPage(e.target.value)}>
+          {(p.current === null || onCatalogue || onDesign) && <option value="">{onDesign ? 'Choisir' : '— Choisir —'}</option>}
           {choices.map((pg) => <option key={pg.id} value={pg.id}>{pg.label}</option>)}
           {hasGlobal && <option value={GLOBAL_PAGE}>{GLOBAL_LABEL}</option>}
         </select>
@@ -127,6 +130,7 @@ export function EditorHeader(p: Props) {
         {p.onPages && !catalogue && (
           <button type="button" className="bouton-sombre bouton-sombre--cadre entete__produits" title="Gérer les pages" onClick={p.onPages}><Icone nom="pages" /><span>Pages</span></button>
         )}
+        {design && <button type="button" className="bouton-sombre bouton-sombre--cadre entete__produits" title="Design du site" aria-pressed={onDesign} onClick={() => p.onPage(DESIGN_PAGE)}><Icone nom="palette" /><span>Design</span></button>}
       </div>
       <div className="entete__droite">
         {!p.narrow && (

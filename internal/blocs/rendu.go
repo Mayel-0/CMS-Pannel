@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"embed"
 	"encoding/json"
-	"fmt"
 	"html/template"
 	"io/fs"
 	"math"
@@ -73,55 +72,7 @@ func Contraste(a, b string) float64 {
 	return (x + 0.05) / (y + 0.05)
 }
 
-// Variables renvoie les variables CSS du site : ambiance, couleur choisie, écriture, coins.
-func Variables(global map[string]any) map[string]string {
-	t, ok := themes[texte(global["theme"])]
-	if !ok {
-		t = themes["foret"]
-	}
-	if c := texte(global["couleur"]); hexPattern.MatchString(c) {
-		t.accent = c
-	}
-	surAccent := "#FFFFFF"
-	if Contraste(t.accent, "#14181C") > Contraste(t.accent, surAccent) {
-		surAccent = "#14181C"
-	}
-	// Liens dans le texte : la couleur choisie seulement si elle reste lisible sur le fond.
-	lien := t.accent
-	if Contraste(lien, t.fond) < 4.5 || Contraste(lien, t.fond2) < 4.5 {
-		lien = t.texte
-	}
-	titres, corps := `"Bricolage Grotesque", sans-serif`, `"Atkinson Hyperlegible Next", sans-serif`
-	switch texte(global["police"]) {
-	case "classique":
-		titres = `"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`
-		corps = titres
-	case "sobre":
-		titres = corps
-	}
-	coins := map[string]string{"droits": "0px", "ronds": "18px"}[texte(global["coins"])]
-	if coins == "" {
-		coins = "6px"
-	}
-	return map[string]string{"--fond": t.fond, "--fond2": t.fond2, "--texte": t.texte, "--doux": t.doux, "--trait": t.trait,
-		"--accent": t.accent, "--sur-accent": surAccent, "--lien": lien, "--titres": titres, "--corps": corps, "--coins": coins}
-}
-
-var ordreVariables = []string{"--fond", "--fond2", "--texte", "--doux", "--trait", "--accent", "--sur-accent", "--lien", "--titres", "--corps", "--coins"}
-
-// CSS renvoie la feuille du site : les valeurs viennent toutes de listes fermées ou d'un #rrggbb vérifié.
-func CSS(global map[string]any) string {
-	v := Variables(global)
-	var b strings.Builder
-	b.WriteString(":root {")
-	for _, k := range ordreVariables {
-		fmt.Fprintf(&b, " %s: %s;", k, v[k])
-	}
-	b.WriteString(" }\n")
-	return b.String() + css
-}
-
-// CSSBase est la feuille sans les couleurs du site (aperçu : elles sont posées par l'éditeur).
+// CSSBase est la feuille sans le design du site (aperçu : il est posé par l'éditeur).
 func CSSBase() string { return css }
 
 // Options dit d'où partent les liens et les images.
@@ -130,6 +81,7 @@ type Options struct {
 	Image    func(chemin string) string // adresse d'une image « uploads/… » ; nil = Racine + chemin
 	Apercu   bool                       // aperçu de l'éditeur : un bloc encore vide dit quoi remplir
 	Fichiers bool                       // site exporté : liens vers …/index.html, lisible sans serveur
+	Design   map[string]any             // theme.json, pour savoir si la page a sa propre feuille
 }
 
 func (op Options) image(v any) string {
@@ -230,6 +182,9 @@ type entreeMenu struct {
 	Active bool
 }
 
+// StylesPage : dossier des feuilles propres à une page (styles/<page>.css).
+const StylesPage = "styles/"
+
 const maxBlocs = 200 // le schéma en accepte 80 ; un aperçu n'est pas validé
 
 type vue struct {
@@ -240,6 +195,7 @@ type vue struct {
 	Blocs       []map[string]any
 	Menu, Pied  []entreeMenu
 	Style       template.URL
+	StylePage   template.URL // vide si aucun bloc de la page n'a de réglage à lui
 	Accueil     template.URL
 }
 
@@ -262,6 +218,9 @@ func rendre(nom string, m Manifeste, p Page, contenu, global map[string]any, op 
 	if len(v.Blocs) > maxBlocs {
 		v.Blocs = v.Blocs[:maxBlocs]
 	}
+	if op.Design != nil && CSSPage(contenu, op.Design) != "" {
+		v.StylePage = template.URL(op.Racine + StylesPage + p.ID + ".css") //nolint:gosec // identifiant vérifié (Valide)
+	}
 	nomSite := texte(global["nom"])
 	switch titre := texte(contenu["titre"]); {
 	case titre == "" || titre == nomSite:
@@ -283,7 +242,7 @@ func rendre(nom string, m Manifeste, p Page, contenu, global map[string]any, op 
 		}
 	}
 	t, err := template.New("site").Funcs(template.FuncMap{
-		"lien": op.lien, "image": op.image, "tel": tel, "texte": texte, "objets": objets, "textes": textes, "paras": paragraphes,
+		"lien": op.lien, "image": op.image, "tel": tel, "texte": texte, "objets": objets, "textes": textes, "paras": op.paragraphesDe, "ligne": op.uneLigne, "brut": brut, "classes": classes,
 		"oui": func(v any) bool { return v == true },
 		"plan": func(v any) template.URL {
 			return template.URL("https://www.openstreetmap.org/search?query=" + url.QueryEscape(strings.ReplaceAll(texte(v), "\n", " "))) //nolint:gosec

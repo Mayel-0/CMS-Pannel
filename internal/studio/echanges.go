@@ -297,17 +297,22 @@ func archive(dir string) (tmp *os.File, err error) {
 	}
 	if m.Constructeur {
 		global := blocs.Objet(files["content/global.json"])
-		files["style.css"] = []byte(blocs.CSS(global))
+		design := blocs.DesignDuSite(files[blocs.DesignPath], global)
+		files["style.css"] = []byte(blocs.CSS(design))
 		for _, p := range m.Pages {
 			if !p.Blocs {
 				continue
 			}
-			nom, op := p.ID+"/index.html", blocs.Options{Racine: "../", Fichiers: true}
+			nom, op := p.ID+"/index.html", blocs.Options{Racine: "../", Fichiers: true, Design: design}
 			if p.ID == blocs.AccueilID {
 				nom, op.Racine = "index.html", "./"
 			}
-			if files[nom], err = blocs.Rendre(m, p, blocs.Objet(files["content/"+p.File]), global, op); err != nil {
+			contenu := blocs.Objet(files["content/"+p.File])
+			if files[nom], err = blocs.Rendre(m, p, contenu, global, op); err != nil {
 				return nil, err
+			}
+			if css := blocs.CSSPage(contenu, design); css != "" {
+				files[blocs.StylesPage+p.ID+".css"] = []byte(css)
 			}
 		}
 		_ = fs.WalkDir(blocs.Polices(), ".", func(p string, d fs.DirEntry, err error) error {

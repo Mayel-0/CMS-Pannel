@@ -3,6 +3,8 @@ import { ChoiceList, ChoiceSelect } from './ChoiceField'
 import { Icone, type NomIcone } from './icones'
 import { ImageField } from './ImageField'
 import { CouleurField, LienField } from './champs'
+import { texteBrut } from './riche'
+import { TexteRiche } from './TexteRiche'
 import { complementOf, counterText, isAbsolute, isFilled, isPlus, kindOf, valueAt, type Groupe, type Schema } from './schema'
 
 // `path` : chemin du champ dans le JSON de la page (« hero.titre »), repris par l'attribut data-cms du site.
@@ -22,6 +24,7 @@ export function FormField({ name, path = name, schema, value, onChange }: Props)
   const kind = kindOf(schema)
   const label = schema.title ?? name
   if (schema['x-widget'] === 'image') return <ImageField label={label} path={path} schema={schema} value={value} onChange={onChange} />
+  if (schema['x-widget'] === 'riche' || schema['x-widget'] === 'riche-ligne') return <TexteRiche label={label} path={path} schema={schema} value={value} onChange={onChange} />
   if (kind === 'object') return <Fields path={path} schema={schema} value={value} onChange={onChange} group={label} />
   if (kind === 'array') return <ListField label={label} path={path} schema={schema} value={value} onChange={onChange} />
   if (schema['x-choix']) return <ChoiceSelect label={label} path={path} schema={schema} value={value} onChange={onChange} />
@@ -34,7 +37,7 @@ type FieldsProps = { path: string; schema: Schema; value: unknown; onChange: (v:
 
 const focusIn = (path: string) =>
   [...document.querySelectorAll<HTMLElement>('[data-path]')].find((e) => e.dataset.path === path)
-    ?.querySelector<HTMLElement>('input:not([tabindex="-1"]), textarea, select, button')?.focus()
+    ?.querySelector<HTMLElement>('[contenteditable], input:not([tabindex="-1"]), textarea, select, button')?.focus()
 
 // Les champs d'un objet : essentiels, puis boutons « Ajouter » (G3), puis « Plus de réglages » (G2).
 // Avec `group`, ils sont posés dans un cadre légendé, qui disparaît si tous ses champs sont masqués (G6).
@@ -51,7 +54,7 @@ export function Fields({ path, schema, value, onChange, group }: FieldsProps) {
 
   const page = useContext(PageValues)
   // `x-auto` (adresse, identifiant) : créée au 1er enregistrement, jamais montrée au client.
-  const entries = Object.entries(schema.properties ?? {}).filter(([, s]) => !s['x-auto'])
+  const entries = Object.entries(schema.properties ?? {}).filter(([, s]) => !s['x-auto'] && !s['x-cache'])
   const childPath = (key: string) => (path ? `${path}.${key}` : key)
   const open = (key: string) => isFilled(obj[key]) || revealed.has(key)
   // Condition `x-si` : clé sœur (révélable par son bouton Ajouter) ou chemin absolu dans la page.
@@ -141,7 +144,7 @@ export function MoreSettings({ labels, todo, children, initiallyOpen }: MoreProp
 const shorten = (t: string) => (t.length > NAME_MAX ? `${t.slice(0, NAME_MAX - 1)}…` : t)
 
 const textOf = (v: unknown, s: Schema): string =>
-  typeof v === 'string' && v.trim() ? (s['x-enumLabels']?.[v] ?? v.trim()) : ''
+  typeof v === 'string' && v.trim() ? (s['x-enumLabels']?.[v] ?? v.trim()) : s['x-widget']?.startsWith('riche') ? texteBrut(v) : ''
 
 // Nom lisible d'un élément de liste : son texte, ou le 1er texte libre rempli de l'objet (« La carte »),
 // à défaut le libellé d'un choix (« Horaires et accès »), sinon « Lien 4 ».
@@ -222,7 +225,7 @@ export function emptyValue(s: Schema): unknown {
   }
 }
 
-type LeafProps = { label: string; path?: string; kind: Schema['type']; schema: Schema; value: unknown; onChange: (v: unknown) => void }
+type LeafProps = { label: string; path?: string; kind: ReturnType<typeof kindOf>; schema: Schema; value: unknown; onChange: (v: unknown) => void }
 
 function Leaf({ label, path, kind, schema, value, onChange }: LeafProps) {
   const id = useId()

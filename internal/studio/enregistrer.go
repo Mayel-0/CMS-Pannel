@@ -269,7 +269,11 @@ func (s *Service) Direct(r *http.Request) api.DirectSave {
 		ctx, cancel := context.WithTimeout(r.Context(), delaiRequete)
 		defer cancel()
 		defer s.verrou(c.ID)()
-		err := s.enregistrer(ctx, *c.Site, auteur{email: c.Compte.Email, page: pageID}, etat{path: content})
+		changes := etat{path: content}
+		if m, err := lireManifeste(c.Dir); err == nil && m.Constructeur {
+			s.aJour(c.Dir, m, changes)
+		}
+		err := s.enregistrer(ctx, *c.Site, auteur{email: c.Compte.Email, page: pageID}, changes)
 		if code, msg := expliquer(err); msg != "" {
 			return &api.UserError{Code: code, Message: msg}
 		}

@@ -1,6 +1,7 @@
 // Sous-ensemble du JSON Schema que le panel sait afficher, plus les extensions x-… (docs/METHODO-SITE-DYNAMIQUE.md).
+type Type = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'null'
 export type Schema = {
-  type?: 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array'
+  type?: Type | Type[]
   title?: string
   description?: string
   properties?: Record<string, Schema>
@@ -29,6 +30,12 @@ export type Schema = {
   'x-famille'?: string
   $defs?: Record<string, Schema> // un type de bloc = une définition
   uniqueItems?: boolean
+  $ref?: string
+  'x-cache'?: boolean // ancien réglage, gardé dans le fichier mais plus proposé
+  'x-design'?: boolean // page « Design » (design.ts)
+  'x-modeles'?: { id: string; nom: string; design: import('./design').Design }[]
+  'x-defaut'?: number
+  'x-unite'?: 'px' | '%'
   maxItems?: number
 }
 
@@ -47,6 +54,7 @@ export function sectionsOf(schema: Schema): Section[] {
   const groupes = schema['x-groupes'] ?? {}
   const out: Section[] = []
   for (const [key, sub] of Object.entries(schema.properties ?? {})) {
+    if (sub['x-cache']) continue
     const g = sub['x-groupe']
     const def = g ? groupes[g] : undefined
     if (!g || !def) {
@@ -70,8 +78,9 @@ export function valueAt(root: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((v, k) => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>)[k] : undefined), root)
 }
 
-export function kindOf(s: Schema): Schema['type'] {
-  if (s.type) return s.type
+export function kindOf(s: Schema): Exclude<Type, 'null'> {
+  if (Array.isArray(s.type)) return s.type[0] as Exclude<Type, 'null'> // texte simple ou mis en forme, nombre ou rien
+  if (s.type) return s.type as Exclude<Type, 'null'>
   if (s.properties) return 'object'
   if (s.items) return 'array'
   return 'string'
@@ -89,6 +98,7 @@ export function isFilled(v: unknown): boolean {
   if (typeof v === 'string') return v.trim() !== ''
   if (typeof v === 'number') return true
   if (Array.isArray(v)) return v.length > 0
+  if (typeof v === 'object' && v !== null && 'riche' in v) return true
   return v === true
 }
 

@@ -149,7 +149,7 @@ func (s *Service) moi(w http.ResponseWriter, r *http.Request, acc accounts.Accou
 		echec(w, "connexion GitHub", err)
 		return
 	}
-	out["sites"], out["modeles"], out["limites"] = sites, blocs.Modeles, limitesDe(acc.Role)
+	out["sites"], out["modeles"], out["designs"], out["limites"] = sites, blocs.Modeles, blocs.ModelesDesign, limitesDe(acc.Role)
 	out["github"] = map[string]any{"login": login, "appareil": s.Appareil != nil}
 	repondre(w, http.StatusOK, out)
 }
@@ -191,7 +191,7 @@ func (s *Service) sitesDe(ctx context.Context, acc accounts.Account) ([]siteVu, 
 		m, _ := lireManifeste(s.dossierSite(st.ID))
 		v := siteVu{ID: st.ID, Nom: st.Name, Mode: st.Mode, Depot: st.Repo, Branche: st.Branch, Public: st.Public, Clients: clients[st.ID], Cree: st.Created, Constr: m.Constructeur}
 		for _, p := range m.Pages {
-			if p.ID != blocs.GlobalID {
+			if p.ID != blocs.GlobalID && p.ID != blocs.DesignID {
 				v.Pages++
 			}
 		}

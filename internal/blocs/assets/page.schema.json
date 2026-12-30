@@ -278,16 +278,40 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 90,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "texte": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Phrase d'accroche",
           "maxLength": 260,
-          "x-widget": "textarea"
+          "x-widget": "riche",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "photo": {
           "type": "string",
@@ -334,6 +358,9 @@
             "sobre": "Texte seul"
           },
           "x-niveau": "plus"
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -357,10 +384,22 @@
           "type": "string"
         },
         "texte": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "niveau": {
           "type": "string",
@@ -386,6 +425,9 @@
             "centre": "Au centre"
           },
           "x-niveau": "plus"
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -409,11 +451,23 @@
           "type": "string"
         },
         "texte": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Texte",
           "description": "Une ligne vide commence un nouveau paragraphe.",
           "maxLength": 4000,
-          "x-widget": "textarea"
+          "x-widget": "riche",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "place": {
           "type": "string",
@@ -427,6 +481,9 @@
             "centre": "Au centre"
           },
           "x-niveau": "plus"
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -450,10 +507,22 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre de la liste",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "points": {
           "type": "array",
@@ -466,6 +535,9 @@
             "maxLength": 200,
             "x-widget": "ligne"
           }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -505,10 +577,22 @@
           "x-widget": "ligne"
         },
         "legende": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Légende",
           "maxLength": 160,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "taille": {
           "type": "string",
@@ -521,6 +605,9 @@
             "texte": "Comme le texte",
             "large": "Toute la largeur"
           }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -544,16 +631,40 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "texte": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Texte",
           "maxLength": 1500,
-          "x-widget": "textarea"
+          "x-widget": "riche",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "photo": {
           "type": "string",
@@ -597,6 +708,9 @@
           "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$",
           "x-widget": "lien",
           "x-si": "bouton"
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -620,10 +734,22 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "photos": {
           "type": "array",
@@ -636,10 +762,22 @@
             "additionalProperties": false,
             "properties": {
               "legende": {
-                "type": "string",
+                "type": [
+                  "string",
+                  "object"
+                ],
                 "title": "Légende",
                 "maxLength": 120,
-                "x-widget": "ligne"
+                "x-widget": "riche-ligne",
+                "required": [
+                  "riche"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "riche": {
+                    "$ref": "#/$defs/riche"
+                  }
+                }
               },
               "photo": {
                 "type": "string",
@@ -659,6 +797,9 @@
               }
             }
           }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -682,10 +823,22 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre au-dessus des cartes",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "colonnes": {
           "type": "string",
@@ -712,10 +865,22 @@
             "additionalProperties": false,
             "properties": {
               "titre": {
-                "type": "string",
+                "type": [
+                  "string",
+                  "object"
+                ],
                 "title": "Titre",
                 "maxLength": 90,
-                "x-widget": "ligne"
+                "x-widget": "riche-ligne",
+                "required": [
+                  "riche"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "riche": {
+                    "$ref": "#/$defs/riche"
+                  }
+                }
               },
               "etiquette": {
                 "type": "string",
@@ -725,10 +890,22 @@
                 "x-ajouter": "Ajouter une étiquette"
               },
               "texte": {
-                "type": "string",
+                "type": [
+                  "string",
+                  "object"
+                ],
                 "title": "Texte",
                 "maxLength": 400,
-                "x-widget": "textarea"
+                "x-widget": "riche",
+                "required": [
+                  "riche"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "riche": {
+                    "$ref": "#/$defs/riche"
+                  }
+                }
               },
               "photo": {
                 "type": "string",
@@ -763,6 +940,9 @@
               }
             }
           }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -786,10 +966,22 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "presentation": {
           "type": "string",
@@ -832,10 +1024,22 @@
                 "x-ajouter": "Ajouter une étiquette"
               },
               "description": {
-                "type": "string",
+                "type": [
+                  "string",
+                  "object"
+                ],
                 "title": "Description",
                 "maxLength": 300,
-                "x-widget": "textarea"
+                "x-widget": "riche",
+                "required": [
+                  "riche"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "riche": {
+                    "$ref": "#/$defs/riche"
+                  }
+                }
               },
               "photo": {
                 "type": "string",
@@ -855,6 +1059,9 @@
               }
             }
           }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -878,10 +1085,22 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "etiquettes": {
           "type": "array",
@@ -893,6 +1112,9 @@
             "title": "Étiquette",
             "maxLength": 40
           }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -916,10 +1138,22 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "questions": {
           "type": "array",
@@ -932,19 +1166,46 @@
             "additionalProperties": false,
             "properties": {
               "question": {
-                "type": "string",
+                "type": [
+                  "string",
+                  "object"
+                ],
                 "title": "Question",
                 "maxLength": 160,
-                "x-widget": "ligne"
+                "x-widget": "riche-ligne",
+                "required": [
+                  "riche"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "riche": {
+                    "$ref": "#/$defs/riche"
+                  }
+                }
               },
               "reponse": {
-                "type": "string",
+                "type": [
+                  "string",
+                  "object"
+                ],
                 "title": "Réponse",
                 "maxLength": 1200,
-                "x-widget": "textarea"
+                "x-widget": "riche",
+                "required": [
+                  "riche"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "riche": {
+                    "$ref": "#/$defs/riche"
+                  }
+                }
               }
             }
           }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -968,17 +1229,44 @@
           "type": "string"
         },
         "texte": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Phrase",
           "description": "Seulement une vraie phrase, avec l'accord de son auteur.",
           "maxLength": 400,
-          "x-widget": "textarea"
+          "x-widget": "riche",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "auteur": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Auteur",
           "maxLength": 90,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -1038,6 +1326,9 @@
             "centre": "Au centre"
           },
           "x-niveau": "plus"
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -1061,16 +1352,40 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "texte": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Texte",
           "maxLength": 260,
-          "x-widget": "textarea"
+          "x-widget": "riche",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "bouton": {
           "type": "string",
@@ -1085,6 +1400,9 @@
           "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$",
           "x-widget": "lien",
           "x-si": "bouton"
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -1108,16 +1426,40 @@
           "type": "string"
         },
         "titre": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Titre",
           "maxLength": 120,
-          "x-widget": "ligne"
+          "x-widget": "riche-ligne",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "texte": {
-          "type": "string",
+          "type": [
+            "string",
+            "object"
+          ],
           "title": "Texte",
           "maxLength": 400,
-          "x-widget": "textarea"
+          "x-widget": "riche",
+          "required": [
+            "riche"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "riche": {
+              "$ref": "#/$defs/riche"
+            }
+          }
         },
         "horaires": {
           "type": "boolean",
@@ -1126,6 +1468,9 @@
         "carte": {
           "type": "boolean",
           "title": "Afficher un lien vers le plan"
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
         }
       }
     },
@@ -1158,6 +1503,326 @@
           "x-enumLabels": {
             "espace": "Espace",
             "trait": "Trait"
+          }
+        },
+        "apparence": {
+          "$ref": "#/$defs/style"
+        }
+      }
+    },
+    "riche": {
+      "title": "Texte mis en forme",
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "array",
+        "title": "Paragraphe",
+        "maxItems": 80,
+        "items": {
+          "type": "object",
+          "title": "Morceau de texte",
+          "additionalProperties": false,
+          "required": [
+            "texte"
+          ],
+          "properties": {
+            "texte": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "gras": {
+              "type": "boolean"
+            },
+            "italique": {
+              "type": "boolean"
+            },
+            "souligne": {
+              "type": "boolean"
+            },
+            "barre": {
+              "type": "boolean"
+            },
+            "taille": {
+              "type": "string",
+              "enum": [
+                "petit",
+                "grand",
+                "tres-grand"
+              ]
+            },
+            "couleur": {
+              "type": "string",
+              "pattern": "^(accent|doux|#[0-9a-fA-F]{6})$"
+            },
+            "lien": {
+              "type": "string",
+              "maxLength": 300,
+              "pattern": "^(https?://\\S+|mailto:\\S+|tel:[+0-9 .()-]+|/[A-Za-z0-9/_#-]*|#[A-Za-z0-9_-]+)?$"
+            }
+          }
+        }
+      }
+    },
+    "style": {
+      "title": "Style du bloc",
+      "description": "Tout est facultatif : ce qui n'est pas réglé suit le design du site.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fond": {
+          "type": "string",
+          "title": "Fond",
+          "enum": [
+            "site",
+            "doux",
+            "accent",
+            "inverse",
+            "perso"
+          ],
+          "x-enumLabels": {
+            "site": "Comme le site",
+            "doux": "Fond doux",
+            "accent": "Couleur principale",
+            "inverse": "Inversé",
+            "perso": "Mes couleurs"
+          }
+        },
+        "couleurs": {
+          "type": "object",
+          "title": "Mes couleurs",
+          "additionalProperties": false,
+          "properties": {
+            "fond": {
+              "type": "string",
+              "title": "Fond",
+              "pattern": "^(#[0-9a-fA-F]{6})?$"
+            },
+            "texte": {
+              "type": "string",
+              "title": "Texte",
+              "pattern": "^(#[0-9a-fA-F]{6})?$"
+            },
+            "accent": {
+              "type": "string",
+              "title": "Boutons et liens",
+              "pattern": "^(#[0-9a-fA-F]{6})?$"
+            }
+          }
+        },
+        "cadre": {
+          "type": "string",
+          "title": "Forme",
+          "enum": [
+            "bande",
+            "boite"
+          ],
+          "x-enumLabels": {
+            "bande": "Toute la largeur",
+            "boite": "Dans un cadre"
+          }
+        },
+        "alignement": {
+          "type": "string",
+          "title": "Alignement",
+          "enum": [
+            "gauche",
+            "centre",
+            "droite"
+          ],
+          "x-enumLabels": {
+            "gauche": "À gauche",
+            "centre": "Au centre",
+            "droite": "À droite"
+          }
+        },
+        "largeur": {
+          "type": "string",
+          "title": "Largeur du contenu",
+          "enum": [
+            "etroite",
+            "normale",
+            "large"
+          ],
+          "x-enumLabels": {
+            "etroite": "Étroite",
+            "normale": "Comme le site",
+            "large": "Large"
+          }
+        },
+        "interieur": {
+          "type": "object",
+          "title": "Espace à l'intérieur",
+          "additionalProperties": false,
+          "properties": {
+            "haut": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "En haut",
+              "minimum": 0,
+              "maximum": 240,
+              "x-defaut": 36,
+              "x-unite": "px"
+            },
+            "bas": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "En bas",
+              "minimum": 0,
+              "maximum": 240,
+              "x-defaut": 36,
+              "x-unite": "px"
+            },
+            "cotes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Sur les côtés",
+              "minimum": 0,
+              "maximum": 160,
+              "x-defaut": 20,
+              "x-unite": "px"
+            }
+          }
+        },
+        "exterieur": {
+          "type": "object",
+          "title": "Espace autour",
+          "additionalProperties": false,
+          "properties": {
+            "haut": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Au-dessus",
+              "minimum": 0,
+              "maximum": 240,
+              "x-defaut": 0,
+              "x-unite": "px"
+            },
+            "bas": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "En dessous",
+              "minimum": 0,
+              "maximum": 240,
+              "x-defaut": 0,
+              "x-unite": "px"
+            }
+          }
+        },
+        "bordure": {
+          "type": "object",
+          "title": "Bordure",
+          "additionalProperties": false,
+          "properties": {
+            "cote": {
+              "type": "string",
+              "title": "Où",
+              "enum": [
+                "tour",
+                "haut",
+                "bas",
+                "haut-bas"
+              ],
+              "x-enumLabels": {
+                "tour": "Tout autour",
+                "haut": "En haut",
+                "bas": "En bas",
+                "haut-bas": "En haut et en bas"
+              }
+            },
+            "epaisseur": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Épaisseur",
+              "minimum": 0,
+              "maximum": 16,
+              "x-defaut": 0,
+              "x-unite": "px"
+            },
+            "trait": {
+              "type": "string",
+              "title": "Trait",
+              "enum": [
+                "plein",
+                "tirets",
+                "points"
+              ],
+              "x-enumLabels": {
+                "plein": "Plein",
+                "tirets": "Tirets",
+                "points": "Points"
+              }
+            },
+            "couleur": {
+              "type": "string",
+              "title": "Couleur",
+              "pattern": "^(#[0-9a-fA-F]{6})?$"
+            }
+          }
+        },
+        "arrondi": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "title": "Coins arrondis",
+          "minimum": 0,
+          "maximum": 80,
+          "x-defaut": 0,
+          "x-unite": "px"
+        },
+        "ombre": {
+          "type": "string",
+          "title": "Ombre",
+          "enum": [
+            "aucune",
+            "legere",
+            "marquee"
+          ],
+          "x-enumLabels": {
+            "aucune": "Aucune",
+            "legere": "Légère",
+            "marquee": "Marquée"
+          }
+        },
+        "tailles": {
+          "type": "object",
+          "title": "Taille du texte",
+          "additionalProperties": false,
+          "properties": {
+            "titre": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Titres",
+              "minimum": 60,
+              "maximum": 200,
+              "x-defaut": 100,
+              "x-unite": "%"
+            },
+            "texte": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Texte",
+              "minimum": 80,
+              "maximum": 160,
+              "x-defaut": 100,
+              "x-unite": "%"
+            }
           }
         }
       }

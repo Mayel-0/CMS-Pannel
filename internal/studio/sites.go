@@ -16,6 +16,7 @@ import (
 	"github.com/Mayel-0/CMS-Pannel/internal/accounts"
 	"github.com/Mayel-0/CMS-Pannel/internal/api"
 	"github.com/Mayel-0/CMS-Pannel/internal/blocs"
+	"github.com/Mayel-0/CMS-Pannel/internal/store"
 	"github.com/Mayel-0/CMS-Pannel/internal/versions"
 )
 
@@ -30,7 +31,55 @@ func lireManifeste(dir string) (blocs.Manifeste, error) {
 	if err != nil {
 		return blocs.Manifeste{}, err
 	}
-	return blocs.Lire(raw)
+	m, err := blocs.Lire(raw)
+	m.AvecDesign()
+	return m, err
+}
+
+// fichiersAJour montre à l'éditeur un site créé dans le panel avec les réglages d'aujourd'hui (schémas, page « Design »),
+// même s'il date d'une version d'avant. Rien n'est écrit avant le prochain enregistrement (aJour).
+type fichiersAJour struct {
+	store.ContentStore
+	m blocs.Manifeste
+}
+
+func (f fichiersAJour) Read(p string) ([]byte, error) {
+	if raw, ok := blocs.Schemas()[p]; ok {
+		return raw, nil
+	}
+	if p == blocs.ManifestPath {
+		return blocs.Encoder(f.m), nil
+	}
+	raw, err := f.ContentStore.Read(p)
+	if err != nil && p == blocs.DesignPath {
+		global, _ := f.ContentStore.Read("content/global.json")
+		return blocs.Encoder(blocs.DesignDuSite(nil, blocs.Objet(global))), nil
+	}
+	return raw, err
+}
+
+// Fichiers donne accès au contenu du site d'une requête, une fois le droit vérifié.
+func (s *Service) Fichiers(c Cible) (store.ContentStore, error) {
+	st, err := store.NewLocal(c.Dir)
+	if err != nil || c.Site == nil {
+		return st, err
+	}
+	m, err := lireManifeste(c.Dir)
+	if err != nil || !m.Constructeur {
+		return st, nil //nolint:nilerr // manifeste illisible : l'API le dira
+	}
+	return fichiersAJour{st, m}, nil
+}
+
+// aJour ajoute aux changements les schémas, le manifeste et le design d'un site créé dans le panel.
+func (s *Service) aJour(dir string, m blocs.Manifeste, changes etat) {
+	for k, v := range blocs.Schemas() {
+		changes[k] = v
+	}
+	changes[blocs.ManifestPath] = blocs.Encoder(m)
+	if _, change := changes[blocs.DesignPath]; !change && s.fichier(dir, blocs.DesignPath) == nil {
+		changes[blocs.DesignPath] = blocs.Encoder(blocs.DesignDuSite(nil, blocs.Objet(s.fichier(dir, "content/global.json"))))
+	}
 }
 
 func demande(code int, msg string) error { return &api.UserError{Code: code, Message: msg} }
@@ -337,7 +386,7 @@ func (s *Service) reglerPage(w http.ResponseWriter, r *http.Request, c Cible) {
 	id := r.PathValue("page")
 	s.structure(w, r, c, func(m *blocs.Manifeste) (etat, string, error) {
 		i := rang(*m, id)
-		if i < 0 || id == blocs.GlobalID {
+		if i < 0 || !m.Pages[i].Blocs {
 			return nil, "", demande(http.StatusNotFound, "Cette page n'existe pas.")
 		}
 		if in.Nom != nil {
@@ -374,7 +423,7 @@ func deplacer(m *blocs.Manifeste, id string, place int) {
 		switch {
 		case p.ID == blocs.AccueilID:
 			tete = append(tete, p)
-		case p.ID == blocs.GlobalID:
+		case p.ID == blocs.GlobalID || p.ID == blocs.DesignID:
 			queue = append(queue, p)
 		case p.ID == id:
 			page = p
@@ -425,10 +474,7 @@ func (s *Service) structure(w http.ResponseWriter, r *http.Request, c Cible, f f
 		echec(w, "pages", err)
 		return
 	}
-	for k, v := range blocs.Schemas() {
-		changes[k] = v
-	}
-	changes[blocs.ManifestPath] = blocs.Encoder(m)
+	s.aJour(c.Dir, m, changes)
 	err = s.enregistrer(ctx, *c.Site, auteur{c.Compte.Email, pageSite, note}, changes)
 	if err != nil && !errors.Is(err, api.ErrUnchanged) {
 		echec(w, "pages", err)
@@ -498,6 +544,7 @@ func (s *Service) apercu(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Page    string         `json:"page"`
 		Contenu map[string]any `json:"contenu"`
+		Sur     string         `json:"sur"` // page où montrer un design ou des infos en cours
 	}
 	if !lire(w, r, &in) {
 		return
@@ -514,9 +561,18 @@ func (s *Service) apercu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	global := blocs.Objet(s.fichier(c.Dir, "content/global.json"))
+	design := blocs.DesignDuSite(s.fichier(c.Dir, blocs.DesignPath), global)
 	id, contenu := in.Page, in.Contenu
-	if id == blocs.GlobalID { // les infos du site se voient sur l'accueil
-		global, id, contenu = in.Contenu, blocs.AccueilID, nil
+	switch id { // infos du site et design se voient sur une page : celle demandée, sinon l'accueil
+	case blocs.GlobalID:
+		global, contenu = in.Contenu, nil
+	case blocs.DesignID:
+		design, contenu = in.Contenu, nil
+	}
+	if contenu == nil {
+		if id = in.Sur; id == "" {
+			id = blocs.AccueilID
+		}
 	}
 	p, ok := m.Page(id)
 	if !ok || !p.Blocs {
@@ -533,7 +589,7 @@ func (s *Service) apercu(w http.ResponseWriter, r *http.Request) {
 		echec(w, "aperçu", err)
 		return
 	}
-	repondre(w, http.StatusOK, map[string]any{"html": string(html), "variables": blocs.Variables(global)})
+	repondre(w, http.StatusOK, map[string]string{"html": string(html), "css": blocs.CSSDesign(design) + blocs.CSSPage(contenu, design)})
 }
 
 // cspSite : le site créé n'a aucun script, et ne peut rien appeler. sandbox l'isole en plus du panel,
@@ -559,12 +615,26 @@ func (s *Service) public(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	global := blocs.Objet(s.fichier(dir, "content/global.json"))
+	design := blocs.DesignDuSite(s.fichier(dir, blocs.DesignPath), global)
+	contenuDe := func(p blocs.Page) map[string]any {
+		return blocs.Objet(s.fichier(dir, path.Join("content", path.Clean("/"+p.File))))
+	}
+	feuille := func(css string) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write([]byte(css))
+	}
 	chemin := r.PathValue("chemin")
 	switch {
 	case chemin == "style.css":
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = w.Write([]byte(blocs.CSS(global)))
+		feuille(blocs.CSS(design))
+	case strings.HasPrefix(chemin, blocs.StylesPage):
+		p, ok := m.Page(strings.TrimSuffix(strings.TrimPrefix(chemin, blocs.StylesPage), ".css"))
+		if !ok || !p.Blocs || !strings.HasSuffix(chemin, ".css") {
+			http.NotFound(w, r)
+			return
+		}
+		feuille(blocs.CSSPage(contenuDe(p), design))
 	case strings.HasPrefix(chemin, "polices/"):
 		servirPolice(w, r, strings.TrimPrefix(chemin, "polices/"))
 	case imageLocale.MatchString(chemin):
@@ -592,7 +662,7 @@ func (s *Service) public(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		html, err := blocs.Rendre(m, p, blocs.Objet(s.fichier(dir, path.Join("content", path.Clean("/"+p.File)))), global, blocs.Options{Racine: "/s/" + id + "/"})
+		html, err := blocs.Rendre(m, p, contenuDe(p), global, blocs.Options{Racine: "/s/" + id + "/", Design: design})
 		if err != nil {
 			log.Printf("studio : rendu public : %v", err)
 			http.Error(w, "Page momentanément indisponible", http.StatusInternalServerError)
